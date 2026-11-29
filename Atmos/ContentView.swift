@@ -4,7 +4,8 @@ import WidgetKit
 
 struct ContentView: View {
     @StateObject private var locationManager = LocationManager()
-    @State private var weather: WeatherSnapshot?\n    @State private var currentLocationWeather: WeatherSnapshot?
+    @State private var weather: WeatherSnapshot?
+    @State private var currentLocationWeather: WeatherSnapshot?
     @State private var isLoading = false
     @State private var showingSearch = false
     @State private var selectedSection: AtmosSection? = .weather
@@ -190,7 +191,10 @@ struct ContentView: View {
         }
         .onChange(of: locationManager.coordinate?.latitude) { _, _ in
             guard let coordinate = locationManager.coordinate else { return }
-            Task {\n                await loadWeather(latitude: coordinate.latitude, longitude: coordinate.longitude, name: "My Location")\n                currentLocationWeather = weather\n            }
+            Task {
+                await loadWeather(latitude: coordinate.latitude, longitude: coordinate.longitude, name: "My Location")
+                currentLocationWeather = weather
+            }
         }
         .sheet(isPresented: $showingSearch) {
             CitySearchSheet { place in
@@ -550,7 +554,8 @@ struct ContentView: View {
         isLoading = true
         defer { isLoading = false }
         do {
-            await loadWeather(latitude: 34.1808, longitude: -118.3090, name: "Burbank", country: "United States")\n            currentLocationWeather = weather
+            await loadWeather(latitude: 34.1808, longitude: -118.3090, name: "Burbank", country: "United States")
+            currentLocationWeather = weather
         } catch { errorMessage = error.localizedDescription }
     }
 
