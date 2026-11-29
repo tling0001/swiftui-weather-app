@@ -596,25 +596,18 @@ struct ContentView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 10) {
                 ForEach(weatherDetailOrder, id: \.self) { title in
                     weatherDetailTile(title, weather: weather)
-                        .opacity(draggedWeatherDetail == title ? 0 : 1)
-                        .onDrag {
-                            withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) {
-                                draggedWeatherDetail = title
-                            }
-                            return NSItemProvider(object: title as NSString)
-                        } preview: {
+                        .draggable(title) {
                             weatherDetailTile(title, weather: weather, dragPreview: true)
+                                .frame(width: 190, height: 168)
                         }
-                        .onDrop(of: [UTType.text], delegate: WeatherDetailReorderDelegate(
-                            item: title,
-                            order: Binding(get: { weatherDetailOrder }, set: { value in
-                                if let data = try? JSONEncoder().encode(value), let json = String(data: data, encoding: .utf8) {
-                                    weatherDetailsOrderJSON = json
-                                }
-                            }),
-                            draggedItem: $draggedWeatherDetail
-                        ))
-                        .zIndex(draggedWeatherDetail == title ? 1 : 0)
+                        .dropDestination(for: String.self) { items, _ in
+                            guard let source = items.first, source != title else { return false }
+                            withAnimation(.interactiveSpring(response: 0.32, dampingFraction: 0.78)) {
+                                moveWeatherDetail(source, before: title)
+                            }
+                            draggedWeatherDetail = nil
+                            return true
+                        }
                 }
             }
             .animation(.spring(response: 0.38, dampingFraction: 0.78), value: weatherDetailOrder)
@@ -703,8 +696,10 @@ struct ContentView: View {
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, minHeight: 168, maxHeight: 168, alignment: .leading)
-                .background(palette.tint.opacity(colorScheme == .dark ? 0.20 : 0.12), in: tileShape)
                 .background(.regularMaterial, in: tileShape)
+                .overlay { tileShape.fill(palette.tint.opacity(colorScheme == .dark ? 0.16 : 0.10)) }
+                .glassEffect(.regular.interactive(), in: tileShape)
+                .overlay { tileShape.strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045), lineWidth: 0.8) }
                 .contentShape(tileShape)
             }
             .buttonStyle(.plain)
@@ -1237,7 +1232,9 @@ private struct SavedCityRow: View {
         .padding(.horizontal, 13)
         .padding(.vertical, 13)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
+        .background(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .task(id: "\(place.id)-\(temperatureUnit.rawValue)-\(windUnit.rawValue)-\(precipitationUnit.rawValue)") {
             do {
                 snapshot = try await service.forecast(latitude: place.latitude, longitude: place.longitude,
