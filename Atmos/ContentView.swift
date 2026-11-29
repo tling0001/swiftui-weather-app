@@ -1228,6 +1228,7 @@ private struct SavedCityRow: View {
     let precipitationUnit: PrecipitationUnit
     @State private var snapshot: WeatherSnapshot?
     @State private var failed = false
+    @State private var failureReason = "Forecast unavailable"
     private let service = WeatherService()
 
     var body: some View {
@@ -1239,7 +1240,7 @@ private struct SavedCityRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(place.name).font(.headline).foregroundStyle(.primary).lineLimit(1)
                 Text(snapshot.map { WeatherSymbol.description(for: $0.current.weatherCode) } ??
-                     (failed ? "Forecast unavailable" : place.country.isEmpty ? "Saved location" : place.country))
+                     (failed ? failureReason : place.country.isEmpty ? "Saved location" : place.country))
                     .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 4)
@@ -1269,7 +1270,11 @@ private struct SavedCityRow: View {
                     placeName: place.name, country: place.country, temperatureUnit: temperatureUnit,
                     windUnit: windUnit, precipitationUnit: precipitationUnit)
                 failed = false
-            } catch { failed = true }
+                failureReason = "Forecast unavailable"
+            } catch {
+                failed = true
+                failureReason = error.localizedDescription
+            }
         }
     }
 }
