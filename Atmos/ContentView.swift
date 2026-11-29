@@ -139,16 +139,16 @@ struct ContentView: View {
                 GeometryReader { geometry in
                     let wide = geometry.size.width >= 720
                     ScrollView(showsIndicators: false) {
-                        VStack(spacing: 20) {
+                        LazyVStack(spacing: 20) {
                             hero(weather)
                             if wide {
                                 HStack(alignment: .top, spacing: 18) {
-                                    VStack(spacing: 18) {
+                                    LazyVStack(spacing: 18) {
                                         hourlyCard(weather)
                                         dailyConditions(weather, columns: 2)
                                         detailsGrid(weather, columns: 2)
                                     }
-                                    VStack(spacing: 18) {
+                                    LazyVStack(spacing: 18) {
                                         forecastCard(weather)
                                     }
                                 }
