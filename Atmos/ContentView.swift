@@ -522,8 +522,15 @@ struct ContentView: View {
         let rangeHigh = days.map(\.high).max() ?? 1
         let totalRange = max(rangeHigh - rangeLow, 1)
 
-        return VStack(alignment: .leading, spacing: 16) {
-            sectionHeading("10-day forecast", symbol: "calendar")
+        return NavigationLink {
+            TenDayForecastView(weather: weather, temperatureUnit: temperatureUnit)
+        } label: {
+            VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                sectionHeading("10-day forecast", symbol: "calendar")
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(days) { day in
@@ -571,7 +578,12 @@ struct ContentView: View {
                 }
             }
         }
-        .contentCard()
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 
     private var defaultWeatherDetailOrder: [String] {
