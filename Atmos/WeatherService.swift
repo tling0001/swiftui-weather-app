@@ -2,11 +2,13 @@ import Foundation
 
 enum WeatherServiceError: LocalizedError {
     case invalidResponse
+    case httpStatus(Int)
     case noResults
 
     var errorDescription: String? {
         switch self {
         case .invalidResponse: "The weather service returned an unexpected response."
+        case .httpStatus(let status): "The weather service returned HTTP \(status). Please try again."
         case .noResults: "No matching places were found."
         }
     }
@@ -30,8 +32,11 @@ struct WeatherService {
             URLQueryItem(name: "format", value: "json")
         ]
         let (data, response) = try await session.data(from: components.url!)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+        guard let http = response as? HTTPURLResponse else {
             throw WeatherServiceError.invalidResponse
+        }
+        guard http.statusCode == 200 else {
+            throw WeatherServiceError.httpStatus(http.statusCode)
         }
         return try JSONDecoder().decode(GeocodingResponse.self, from: data).results ?? []
     }
@@ -51,7 +56,8 @@ struct WeatherService {
             URLQueryItem(name: "forecast_days", value: "10")
         ]
         let (data, response) = try await session.data(from: components.url!)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw WeatherServiceError.invalidResponse }
+        guard let http = response as? HTTPURLResponse else { throw WeatherServiceError.invalidResponse }
+        guard http.statusCode == 200 else { throw WeatherServiceError.httpStatus(http.statusCode) }
         let decoded = try JSONDecoder().decode(ForecastResponse.self, from: data)
         let current = decoded.current
         let daily = decoded.daily
