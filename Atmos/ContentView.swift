@@ -112,11 +112,13 @@ struct ContentView: View {
                     .foregroundStyle(.white.opacity(0.76))
             }
             Spacer(minLength: 8)
-            HStack(spacing: 10) {
-                roundButton("magnifyingglass", label: "Search places") { showingSearch = true }
-                roundButton("location.fill", label: "Use current location") {
-                    lastLocationRequest = true
-                    locationManager.requestLocation()
+            GlassEffectContainer(spacing: 10) {
+                HStack(spacing: 10) {
+                    roundButton("magnifyingglass", label: "Search places") { showingSearch = true }
+                    roundButton("location.fill", label: "Use current location") {
+                        lastLocationRequest = true
+                        locationManager.requestLocation()
+                    }
                 }
             }
         }
@@ -285,7 +287,11 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
         .padding(15)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(.white.opacity(0.12), lineWidth: 1)
+        }
     }
 
     private func roundButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
@@ -377,7 +383,7 @@ private extension View {
         self
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 }
 
