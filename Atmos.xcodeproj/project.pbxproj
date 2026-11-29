@@ -37,7 +37,7 @@
 			isa = PBXGroup;
 			name = Products;
 			sourceTree = "<group>";
-			children = (D10000000000000000000001 /* Atmos.app */,);
+			children = (D10000000000000000000002 /* Atmos.app */,);
 		};
 /* End PBXGroup section */
 
