@@ -87,18 +87,38 @@ struct ForecastResponse: Decodable {
     struct Hourly: Decodable {
         let time: [String]
         let temperature_2m: [Double]
-        let precipitation_probability: [Int]
+        let precipitation_probability: [Int?]
         let weather_code: [Int]
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            time = try values.decode([String].self, forKey: .time)
+            temperature_2m = try values.decode([Double].self, forKey: .temperature_2m)
+            precipitation_probability = try values.decodeIfPresent([Int?].self, forKey: .precipitation_probability) ?? []
+            weather_code = try values.decode([Int].self, forKey: .weather_code)
+        }
     }
     struct Daily: Decodable {
         let time: [String]
         let temperature_2m_max: [Double]
         let temperature_2m_min: [Double]
         let weather_code: [Int]
-        let precipitation_probability_max: [Int]
-        let sunrise: [String]
-        let sunset: [String]
-        let uv_index_max: [Double]
+        let precipitation_probability_max: [Int?]
+        let sunrise: [String?]
+        let sunset: [String?]
+        let uv_index_max: [Double?]
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            time = try values.decode([String].self, forKey: .time)
+            temperature_2m_max = try values.decode([Double].self, forKey: .temperature_2m_max)
+            temperature_2m_min = try values.decode([Double].self, forKey: .temperature_2m_min)
+            weather_code = try values.decode([Int].self, forKey: .weather_code)
+            precipitation_probability_max = try values.decodeIfPresent([Int?].self, forKey: .precipitation_probability_max) ?? []
+            sunrise = try values.decodeIfPresent([String?].self, forKey: .sunrise) ?? []
+            sunset = try values.decodeIfPresent([String?].self, forKey: .sunset) ?? []
+            uv_index_max = try values.decodeIfPresent([Double?].self, forKey: .uv_index_max) ?? []
+        }
     }
     let current: Current
     let hourly: Hourly
