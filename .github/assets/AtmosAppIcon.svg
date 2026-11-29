@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#1678F5"/>
+      <stop offset="0.55" stop-color="#36B6FF"/>
+      <stop offset="1" stop-color="#B9E9FF"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="38%" cy="30%" r="72%">
+      <stop offset="0" stop-color="#FFFDE0"/>
+      <stop offset="0.58" stop-color="#FFE76A"/>
+      <stop offset="1" stop-color="#FFAE35"/>
+    </radialGradient>
+    <linearGradient id="hillBack" x1="0" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#8EEA72"/>
+      <stop offset="1" stop-color="#25B96C"/>
+    </linearGradient>
+    <linearGradient id="hillFront" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#48D879"/>
+      <stop offset="1" stop-color="#07965D"/>
+    </linearGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="28"/>
+    </filter>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#sky)"/>
+  <circle cx="530" cy="405" r="290" fill="#FFE98B" opacity=".34" filter="url(#glow)"/>
+  <g fill="#FFD75A" opacity=".95">
+    <path d="M530 92l28 92h-56z"/><path d="M530 718l-28-92h56z"/>
+    <path d="M217 405l92-28v56z"/><path d="M843 405l-92 28v-56z"/>
+    <path d="M308 183l76 58-40 40z"/><path d="M752 627l-76-58 40-40z"/>
+    <path d="M752 183l-58 76-40-40z"/><path d="M308 627l58-76 40 40z"/>
+  </g>
+  <circle cx="530" cy="405" r="222" fill="url(#sun)"/>
+  <path d="M0 690C150 610 275 638 390 710c115 72 220 66 330-10 112-77 202-77 304-25v349H0z" fill="url(#hillBack)"/>
+  <path d="M0 790c166-111 310-97 447-15 128 77 251 75 376-5 78-50 143-62 201-45v299H0z" fill="url(#hillFront)"/>
+  <path d="M0 900c170-82 320-65 454 9 147 81 315 85 570-29v144H0z" fill="#087E55" opacity=".32"/>
+</svg>
