@@ -12,6 +12,37 @@ struct HourlyForecastView: View {
         hours.first { $0.id == selectedHourID } ?? hours.first
     }
 
+    private var precipitationChart: some View {
+        Chart {
+            ForEach(hours) { hour in
+                precipitationMark(for: hour)
+            }
+        }
+        .chartYScale(domain: 0...100)
+        .chartYAxis {
+            AxisMarks(position: .leading, values: [0, 25, 50, 75, 100]) { axisValue in
+                AxisValueLabel {
+                    if let amount = axisValue.as(Int.self) {
+                        Text("\(amount)%")
+                    }
+                }
+            }
+        }
+        .chartXAxis(.hidden)
+        .frame(height: 150)
+    }
+
+    private func precipitationMark(for hour: HourlyForecast) -> some ChartContent {
+        let barColor: Color = hour.precipitationProbability >= 50 ? .blue : .cyan
+        return BarMark(
+            x: .value("Time", hour.hourLabel),
+            y: .value("Chance", hour.precipitationProbability),
+            width: .ratio(0.72)
+        )
+        .foregroundStyle(barColor)
+        .cornerRadius(4)
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
@@ -92,25 +123,7 @@ struct HourlyForecastView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    Chart(hours) { hour in
-                        BarMark(
-                            x: .value("Time", hour.hourLabel),
-                            y: .value("Chance", hour.precipitationProbability),
-                            width: .ratio(0.72)
-                        )
-                        .foregroundStyle(hour.precipitationProbability >= 50 ? Color.blue : Color.cyan)
-                        .cornerRadius(4)
-                    }
-                    .chartYScale(domain: 0...100)
-                    .chartYAxis {
-                        AxisMarks(position: .leading, values: [0, 25, 50, 75, 100]) {
-                            AxisValueLabel { value in
-                                if let amount = value.as(Int.self) { Text("\(amount)%") }
-                            }
-                        }
-                    }
-                    .chartXAxis(.hidden)
-                    .frame(height: 150)
+                    precipitationChart
                     HStack {
                         Label("Rain probability by hour", systemImage: "drop.fill")
                         Spacer()
