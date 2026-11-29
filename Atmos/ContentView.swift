@@ -38,9 +38,9 @@ struct ContentView: View {
                         Button { showingSearch = true } label: {
                             Image(systemName: "plus")
                                 .font(.title3.weight(.semibold))
+                                .foregroundStyle(.primary)
                                 .frame(width: 44, height: 44)
-                                .background(.regularMaterial, in: Circle())
-                                .overlay(Circle().strokeBorder(.white.opacity(0.22), lineWidth: 1))
+                                .glassEffect(.regular.interactive(), in: Circle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Add a place")
@@ -236,19 +236,6 @@ struct ContentView: View {
                         .padding(.bottom, 32)
                     }
                     .refreshable { await reload(weather) }
-                    .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
-                        Button { showingSearch = true } label: {
-                            Image(systemName: "magnifyingglass")
-                                .font(.system(size: 21, weight: .semibold))
-                                .foregroundStyle(.primary)
-                                .frame(width: 58, height: 58)
-                                .glassEffect(.regular.interactive(), in: Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Search places")
-                        .padding(.trailing, 20)
-                        .padding(.bottom, 12)
-                    }
                 }
             } else if isLoading {
                 ContentUnavailableView {
@@ -258,23 +245,22 @@ struct ContentView: View {
                 }
             } else {
                 ContentUnavailableView("Weather is ready when you are", systemImage: "cloud.sun", description: Text("Search for a city or use your current location to get started."))
-                    .overlay(alignment: .bottom) {
-                        Button { showingSearch = true } label: {
-                            Label("Search for places", systemImage: "magnifyingglass")
-                                .font(.headline)
-                                .padding(.horizontal, 22)
-                                .padding(.vertical, 14)
-                                .foregroundStyle(.white)
-                                .background(Color.blue, in: Capsule())
-                                .overlay(Capsule().stroke(.white.opacity(0.28), lineWidth: 1))
-                        }
-                        .buttonStyle(.plain)
-                        .shadow(color: .black.opacity(0.18), radius: 12, y: 5)
-                        .padding(.bottom, 80)
-                    }
             }
         }
         .background(WeatherBackdrop(isDay: weather?.current.isDay ?? true, code: weather?.current.weatherCode ?? 0).ignoresSafeArea())
+        .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
+            Button { showingSearch = true } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 21, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 58, height: 58)
+                    .glassEffect(.regular.interactive(), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Search places")
+            .padding(.trailing, 20)
+            .padding(.bottom, 12)
+        }
     }
 
     private func hero(_ weather: WeatherSnapshot) -> some View {
