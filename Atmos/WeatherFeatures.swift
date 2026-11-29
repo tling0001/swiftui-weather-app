@@ -6,10 +6,18 @@ struct WeatherConditionSymbolStyle: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     let weatherCode: Int
 
+    // Keep the cloud layer consistent throughout the app while retaining
+    // enough light/dark separation against the system background.
     private var cloudColor: Color {
         colorScheme == .light
-            ? Color(red: 0.70, green: 0.74, blue: 0.78)
-            : Color(red: 0.82, green: 0.85, blue: 0.89)
+            ? Color(red: 0.61, green: 0.66, blue: 0.72)
+            : Color(red: 0.72, green: 0.77, blue: 0.83)
+    }
+
+    private var precipitationColor: Color {
+        colorScheme == .light
+            ? Color(red: 0.20, green: 0.55, blue: 0.86)
+            : Color(red: 0.40, green: 0.70, blue: 0.98)
     }
 
     func body(content: Content) -> some View {
@@ -18,8 +26,14 @@ struct WeatherConditionSymbolStyle: ViewModifier {
             content
                 .symbolRenderingMode(.monochrome)
                 .foregroundStyle(.yellow)
-        case 2, 51...67, 71...82, 85...86, 95...99:
-            content.symbolRenderingMode(.multicolor)
+        case 2:
+            content
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(cloudColor, .yellow)
+        case 51...67, 71...82, 85...86, 95...99:
+            content
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(cloudColor, precipitationColor, .yellow)
         default:
             content
                 .symbolRenderingMode(.monochrome)
