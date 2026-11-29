@@ -33,6 +33,7 @@ targets:
         INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
         SKIP_INSTALL: YES
         CODE_SIGN_ENTITLEMENTS: AtmosWeatherWidget/AtmosWeatherWidget.entitlements
+  Atmos:
     dependencies:
-      - target: Atmos
-        embed: false
+      - target: AtmosWeatherWidget
+        embed: true
