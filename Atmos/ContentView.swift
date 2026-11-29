@@ -144,6 +144,8 @@ struct ContentView: View {
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 15)
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(colorScheme == .dark ? Color(red: 0.035, green: 0.055, blue: 0.16) : Color.clear,
+                                            in: RoundedRectangle(cornerRadius: 25, style: .continuous))
                                 .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 25, style: .continuous))
                                 .contentShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
                             }
@@ -235,6 +237,14 @@ struct ContentView: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.bottom, 24)
+            }
+            .background {
+                if colorScheme == .dark {
+                    LinearGradient(colors: [
+                        Color(red: 0.025, green: 0.035, blue: 0.12),
+                        Color(red: 0.055, green: 0.075, blue: 0.22)
+                    ], startPoint: .top, endPoint: .bottom)
+                }
             }
             .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
                 if horizontalSizeClass != .regular {
@@ -919,6 +929,7 @@ private struct WeatherDetailSheet: View {
     let windUnit: WindUnit
     let precipitationUnit: PrecipitationUnit
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
 
     private var displayTitle: String {
         switch title {
@@ -971,7 +982,7 @@ private struct WeatherDetailSheet: View {
                             .symbolRenderingMode(.hierarchical)
                             .foregroundStyle(.primary)
                         Text(value)
-                            .font(.system(size: 54, weight: .medium, design: .rounded))
+                            .font(.system(size: 62, weight: .light, design: .rounded))
                             .monospacedDigit()
                             .contentTransition(.numericText())
                         Text(explanation)
@@ -981,7 +992,7 @@ private struct WeatherDetailSheet: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(22)
-                    .background(LinearGradient(colors: detailPalette(title), startPoint: .topLeading, endPoint: .bottomTrailing),
+                    .background(colorScheme == .dark ? Color.black : LinearGradient(colors: detailPalette(title), startPoint: .topLeading, endPoint: .bottomTrailing),
                                 in: RoundedRectangle(cornerRadius: 28, style: .continuous))
                     .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
 
@@ -1095,13 +1106,21 @@ private struct WeatherDetailSheet: View {
                 }
                 .padding(18)
             }
+            .background {
+                if colorScheme == .dark {
+                    LinearGradient(colors: [
+                        Color(red: 0.025, green: 0.04, blue: 0.13),
+                        Color(red: 0.055, green: 0.075, blue: 0.22)
+                    ], startPoint: .top, endPoint: .bottom)
+                }
+            }
             .navigationTitle(displayTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .presentationBackground(.regularMaterial)
+        .presentationBackground(colorScheme == .dark ? Color(red: 0.025, green: 0.04, blue: 0.13) : Color(uiColor: .systemGroupedBackground))
     }
 
     private func timePill(_ label: String, time: String, symbol: String) -> some View {
@@ -1322,6 +1341,7 @@ private struct WeatherAlertStatus: View {
 }
 
 private struct SavedCityRow: View {
+    @Environment(\.colorScheme) private var colorScheme
     let place: SavedWeatherPlace
     let temperatureUnit: TemperatureUnit
     let windUnit: WindUnit
@@ -1364,7 +1384,8 @@ private struct SavedCityRow: View {
         .padding(.horizontal, 13)
         .padding(.vertical, 13)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background(colorScheme == .dark ? Color(red: 0.035, green: 0.055, blue: 0.16) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .task(id: "\(place.id)-\(temperatureUnit.rawValue)-\(windUnit.rawValue)-\(precipitationUnit.rawValue)") {
@@ -1383,6 +1404,7 @@ private struct SavedCityRow: View {
 }
 
 private struct AlertsListView: View {
+    @Environment(\.colorScheme) private var colorScheme
     let weather: WeatherSnapshot
     var debugVisible: Bool = false
     var onPriorityAlertChange: (Bool) -> Void = { _ in }
@@ -1426,7 +1448,14 @@ private struct AlertsListView: View {
                             .padding(.horizontal, 16)
                             .padding(.vertical, 14)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            .background(
+                                severityColor(for: alert).opacity(colorScheme == .dark ? 0.22 : 0.12),
+                                in: RoundedRectangle(cornerRadius: 22, style: .continuous)
+                            )
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                    .strokeBorder(severityColor(for: alert).opacity(0.22), lineWidth: 0.8)
+                            }
                             .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                             .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                         }
