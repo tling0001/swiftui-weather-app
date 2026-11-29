@@ -332,7 +332,7 @@ struct ContentView: View {
                         VStack(spacing: 11) {
                             Text(hour.id == weather.hourly.first?.id ? "NOW" : hour.hourLabel.uppercased())
                                 .font(.caption2.weight(.semibold))
-                                .foregroundStyle(index == 0 ? .primary : .secondary)
+                                .foregroundStyle(hour.id == weather.hourly.first?.id ? .primary : .secondary)
                                 .lineLimit(1)
                             Image(systemName: WeatherSymbol.symbol(for: hour.weatherCode))
                                 .symbolRenderingMode(.multicolor)
