@@ -992,8 +992,16 @@ private struct WeatherDetailSheet: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(22)
-                    .background(colorScheme == .dark ? Color.black : LinearGradient(colors: detailPalette(title), startPoint: .topLeading, endPoint: .bottomTrailing),
-                                in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                    .background {
+                        RoundedRectangle(cornerRadius: 28, style: .continuous)
+                            .fill {
+                                if colorScheme == .dark {
+                                    Color.black
+                                } else {
+                                    LinearGradient(colors: detailPalette(title), startPoint: .topLeading, endPoint: .bottomTrailing)
+                                }
+                            }
+                    }
                     .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
 
                     if title == "SUNRISE & SUNSET" {
