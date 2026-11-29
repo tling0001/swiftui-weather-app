@@ -672,7 +672,10 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 10) {
             sectionHeading("Precipitation radar", symbol: "map")
                 .foregroundStyle(.primary)
-            RainRadarMap(coordinate: CLLocationCoordinate2D(latitude: weather.latitude, longitude: weather.longitude))
+            RainRadarMap(
+                coordinate: CLLocationCoordinate2D(latitude: weather.latitude, longitude: weather.longitude),
+                onTap: { showingRadarDetails = true }
+            )
                 .frame(maxWidth: .infinity, minHeight: 250, maxHeight: 300)
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             Text("Tap the map for radar details. Pan and zoom to explore nearby precipitation.")
@@ -680,7 +683,6 @@ struct ContentView: View {
                 .foregroundStyle(.secondary)
         }
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .simultaneousGesture(TapGesture().onEnded { showingRadarDetails = true })
         .accessibilityElement(children: .contain)
         .accessibilityHint("Tap to open animated precipitation radar. The map can also be panned and zoomed.")
     }
