@@ -69,8 +69,8 @@ struct ContentView: View {
         .onChange(of: locationManager.coordinate?.latitude) { _, _ in
             guard let coordinate = locationManager.coordinate else { return }
             Task {
-                await loadWeather(latitude: coordinate.latitude, longitude: coordinate.longitude, name: "My Location")
-                currentLocationWeather = weather
+                let loaded = await loadWeather(latitude: coordinate.latitude, longitude: coordinate.longitude, name: "My Location")
+                if loaded { currentLocationWeather = weather }
             }
         }
         .sheet(isPresented: $showingSearch) {
@@ -829,6 +829,7 @@ struct ContentView: View {
                 temperatureUnit: temperatureUnit, windUnit: windUnit, precipitationUnit: precipitationUnit
             )
             withAnimation(.smooth(duration: 0.42)) { weather = snapshot }
+            errorMessage = nil
             lastUpdatedTimestamp = Date.now.timeIntervalSince1970
             WidgetWeatherCache.save(snapshot)
             WidgetCenter.shared.reloadAllTimelines()
