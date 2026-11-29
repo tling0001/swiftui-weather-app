@@ -1243,7 +1243,7 @@ private struct WeatherAlertStatus: View {
                 HStack(spacing: 4) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.caption2)
-                    Text(alert.event)
+                    Text("\(alert.severity?.capitalized ?? "Weather") warning · \(alert.event)")
                         .font(.caption.weight(.medium))
                         .lineLimit(1)
                 }
