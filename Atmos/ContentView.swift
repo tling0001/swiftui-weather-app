@@ -10,7 +10,6 @@ struct ContentView: View {
     @State private var currentLocationWeather: WeatherSnapshot?
     @State private var isLoading = false
     @State private var showingSearch = false
-    @State private var selectedSection: AtmosSection? = .weather
     @State private var selectedWeatherDetail: String?
     @State private var draggedWeatherDetail: String?
     @State private var draggedPlaceID: String?
@@ -41,11 +40,12 @@ struct ContentView: View {
                         Text("Weather")
                             .font(.largeTitle.weight(.semibold))
                         Spacer()
-                        Button {
-                            selectedSection = .settings
+                        NavigationLink {
+                            settingsView
                         } label: {
                             Image(systemName: "gearshape")
                         }
+                        .buttonStyle(.plain)
                         .accessibilityLabel("Settings")
                     }
                     .padding(.top, 8)
@@ -53,7 +53,15 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 11) {
                         sidebarSectionTitle("CURRENT LOCATION", symbol: "location.circle")
                         if let currentLocationWeather {
-                            Button { selectCurrentLocation() } label: {
+                            NavigationLink {
+                                dashboard.task {
+                                    if let snapshot = currentLocationWeather {
+                                        weather = snapshot
+                                    } else {
+                                        locationManager.requestLocation()
+                                    }
+                                }
+                            } label: {
                                 HStack(spacing: 13) {
                                     Image(systemName: WeatherSymbol.symbol(for: currentLocationWeather.current.weatherCode, isDay: currentLocationWeather.current.isDay))
                                         .symbolRenderingMode(.multicolor)
@@ -74,13 +82,14 @@ struct ContentView: View {
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 15)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(selectedSection == .weather ? Color.primary.opacity(0.055) : Color.clear, in: RoundedRectangle(cornerRadius: 25, style: .continuous))
                                 .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 25, style: .continuous))
                                 .contentShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
                             }
                             .buttonStyle(.plain)
                         } else {
-                            Button { locationManager.requestLocation() } label: {
+                            NavigationLink {
+                                dashboard.task { locationManager.requestLocation() }
+                            } label: {
                                 Label("Use current location", systemImage: "location.fill")
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(16)
@@ -104,15 +113,20 @@ struct ContentView: View {
                                 .frame(minHeight: 150)
                         } else {
                             ForEach(savedPlaces) { place in
-                                SavedCityRow(
-                                    place: place,
-                                    temperatureUnit: temperatureUnit,
-                                    windUnit: windUnit,
-                                    precipitationUnit: precipitationUnit
-                                ) {
-                                    selectPlace(place)
+                                NavigationLink {
+                                    dashboard.task {
+                                        await loadWeather(latitude: place.latitude, longitude: place.longitude,
+                                            name: place.name, country: place.country)
+                                    }
+                                } label: {
+                                    SavedCityRow(
+                                        place: place,
+                                        temperatureUnit: temperatureUnit,
+                                        windUnit: windUnit,
+                                        precipitationUnit: precipitationUnit
+                                    )
                                 }
-                                .background(selectedSection == .place(place.id) ? Color.primary.opacity(0.055) : Color.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                                .buttonStyle(.plain)
                                 .onDrag {
                                     draggedPlaceID = place.id
                                     return NSItemProvider(object: place.id as NSString)
@@ -157,33 +171,9 @@ struct ContentView: View {
             .navigationSplitViewColumnWidth(min: 275, ideal: 320, max: 380)
         } detail: {
             NavigationStack {
-                Group {
-                    if selectedSection == .settings {
-                        settingsView
-                    } else {
-                        dashboard
-                    }
-                }
-                .navigationTitle(selectedSection == .settings ? "Settings" : (weather?.name ?? "Weather"))
-                .navigationBarTitleDisplayMode(.large)
-                .toolbar {
-                    if selectedSection != .settings {
-                        ToolbarItemGroup(placement: .topBarTrailing) {
-                            if let weather {
-                                Button {
-                                    Task { await reload(weather) }
-                                } label: {
-                                    if isLoading { ProgressView().controlSize(.small) }
-                                    else { Image(systemName: "arrow.clockwise") }
-                                }
-                                .disabled(isLoading)
-                                .accessibilityLabel("Refresh forecast")
-                            }
-                            Button { locationManager.requestLocation() } label: { Image(systemName: "location.fill") }
-                                .accessibilityLabel("Use current location")
-                        }
-                    }
-                }
+                dashboard
+                    .navigationTitle(weather?.name ?? "Weather")
+                    .navigationBarTitleDisplayMode(.large)
             }
         }
         .navigationSplitViewStyle(.balanced)
@@ -201,13 +191,6 @@ struct ContentView: View {
             Task {
                 await loadWeather(latitude: coordinate.latitude, longitude: coordinate.longitude, name: "My Location")
                 currentLocationWeather = weather
-            }
-        }
-        .onChange(of: selectedSection) { _, selection in
-            guard case let .place(id) = selection,
-                  let place = savedPlaces.first(where: { $0.id == id }) else { return }
-            Task {
-                await loadWeather(latitude: place.latitude, longitude: place.longitude, name: place.name, country: place.country)
             }
         }
         .sheet(isPresented: $showingSearch) {
@@ -229,10 +212,6 @@ struct ContentView: View {
         )) {
             Button("OK", role: .cancel) { errorMessage = nil }
         } message: { Text(errorMessage ?? "Please try again.") }
-    }
-
-    private var sidebarSelection: Binding<AtmosSection?> {
-        Binding(get: { selectedSection }, set: { if let value = $0 { selectedSection = value } })
     }
 
     private var dashboard: some View {
@@ -646,23 +625,6 @@ struct ContentView: View {
         Label(title, systemImage: symbol).font(.headline)
     }
 
-    private func selectPlace(_ place: SavedWeatherPlace) {
-        withAnimation(.smooth(duration: 0.25)) {
-            selectedSection = .place(place.id)
-        }
-    }
-
-    private func selectCurrentLocation() {
-        guard let snapshot = currentLocationWeather else {
-            locationManager.requestLocation()
-            return
-        }
-        withAnimation(.smooth(duration: 0.25)) {
-            weather = snapshot
-            selectedSection = .weather
-        }
-    }
-
     private func loadDefaultWeather() async {
         isLoading = true
         defer { isLoading = false }
@@ -1010,12 +972,6 @@ private struct WeatherDetailReorderDelegate: DropDelegate {
         draggedItem = nil
         return true
     }
-}
-
-private enum AtmosSection: Hashable {
-    case weather
-    case place(String)
-    case settings
 }
 
 private struct SidebarPlaceButtonStyle: ButtonStyle {
