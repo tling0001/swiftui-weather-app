@@ -530,9 +530,9 @@ struct ContentView: View {
     private func weatherDetailTile(_ title: String, weather: WeatherSnapshot) -> some View {
         switch title {
         case "PRECIPITATION":
-            detail(title, value: precipitationLabel(weather.current.precipitation), symbol: "drop.fill", note: "Total rain for the day", palette: .peach, shape: .rounded)
+            detail(title, value: precipitationLabel(weather.current.precipitation), symbol: "drop.fill", note: "Current amount", palette: .peach, shape: .rounded)
         case "WIND":
-            detail(title, value: "\(Int(weather.current.windSpeed.rounded())) \(windUnit == .mph ? "mph" : "km/h")", symbol: "wind", note: "From current direction", palette: .peach, shape: .circle)
+            detail(title, value: "\(Int(weather.current.windSpeed.rounded())) \(windUnit == .mph ? "mph" : "km/h")", symbol: "wind", note: "Current wind", palette: .peach, shape: .circle)
         case "SUNRISE & SUNSET":
             detail(title, value: clockLabel(weather.current.sunrise), symbol: "sunrise.fill",
                 note: "Sunset · \(clockLabel(weather.current.sunset))", palette: .lavender, shape: .rounded)
@@ -757,24 +757,6 @@ private struct WeatherDetailSheet: View {
         }
     }
 
-    private var chartTitle: String {
-        return switch title {
-        case "WIND": "Wind trend"
-        case "HUMIDITY": "Hourly humidity"
-        case "UV INDEX": "UV outlook"
-        default: "Hourly precipitation chance"
-        }
-    }
-
-    private var chartValues: [Double] {
-        return switch title {
-        case "WIND": Array(repeating: weather.current.windSpeed, count: min(weather.hourly.count, 12))
-        case "HUMIDITY": Array(repeating: Double(weather.current.humidity), count: min(weather.hourly.count, 12))
-        case "UV INDEX": weather.daily.prefix(10).map { _ in weather.current.uvIndex }
-        default: weather.hourly.prefix(12).map { Double($0.precipitationProbability) }
-        }
-    }
-
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -804,23 +786,97 @@ private struct WeatherDetailSheet: View {
                             timePill("Sunrise", time: formatTime(weather.current.sunrise), symbol: "sunrise.fill")
                             timePill("Sunset", time: formatTime(weather.current.sunset), symbol: "sunset.fill")
                         }
-                    } else {
-                        VStack(alignment: .leading, spacing: 14) {
-                            Text(chartTitle).font(.headline)
-                            Chart {
-                                ForEach(Array(chartValues.enumerated()), id: \.offset) { point in
-                                    AreaMark(x: .value("Hour", point.offset), y: .value("Value", point.element))
-                                        .foregroundStyle(LinearGradient(colors: [.cyan.opacity(0.32), .cyan.opacity(0.02)], startPoint: .top, endPoint: .bottom))
-                                        .interpolationMethod(.catmullRom)
-                                    LineMark(x: .value("Hour", point.offset), y: .value("Value", point.element))
-                                        .foregroundStyle(.cyan)
-                                        .interpolationMethod(.catmullRom)
+                    } else if title == "PRECIPITATION" {
+                        VStack(alignment: .leading, spacing: 16) {
+                            Text("Hourly forecast").font(.headline)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(alignment: .top, spacing: 15) {
+                                    ForEach(Array(weather.hourly.prefix(10))) { hour in
+                                        VStack(spacing: 8) {
+                                            Text(hour.id == weather.hourly.first?.id ? "NOW" : hour.hourLabel)
+                                                .font(.caption2.weight(.medium))
+                                                .foregroundStyle(.secondary)
+                                            Image(systemName: WeatherSymbol.symbol(for: hour.weatherCode))
+                                                .symbolRenderingMode(.multicolor)
+                                                .font(.system(size: 21))
+                                            Text("\(hour.precipitationProbability)%")
+                                                .font(.caption.weight(.semibold))
+                                                .foregroundStyle(.cyan)
+                                        }
+                                        .frame(width: 48)
+                                    }
                                 }
                             }
-                            .chartYScale(domain: 0...max(100, chartValues.max() ?? 1))
-                            .frame(height: 170)
+                            Text("Chance of precipitation").font(.subheadline.weight(.medium))
+                            Chart {
+                                ForEach(Array(weather.hourly.prefix(12).enumerated()), id: \.offset) { point in
+                                    BarMark(x: .value("Hour", point.offset),
+                                            y: .value("Chance", point.element.precipitationProbability))
+                                        .foregroundStyle(.cyan.gradient)
+                                        .cornerRadius(5)
+                                }
+                            }
+                            .chartYScale(domain: 0...100)
+                            .chartYAxis { AxisMarks(position: .leading, values: [0, 50, 100]) }
                             .chartXAxis(.hidden)
-                            .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) }
+                            .frame(height: 150)
+                        }
+                        .padding(18)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    } else if title == "UV INDEX" {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("UV exposure level").font(.headline)
+                            ProgressView(value: min(weather.current.uvIndex, 11), total: 11)
+                                .tint(weather.current.uvIndex >= 6 ? .orange : .green)
+                                .scaleEffect(x: 1, y: 1.7, anchor: .center)
+                                .padding(.vertical, 6)
+                            HStack {
+                                Text("Low")
+                                Spacer()
+                                Text("Moderate")
+                                Spacer()
+                                Text("High")
+                                Spacer()
+                                Text("Extreme")
+                            }
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        }
+                        .padding(18)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    } else if title == "HUMIDITY" {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Relative humidity").font(.headline)
+                            ProgressView(value: Double(weather.current.humidity), total: 100)
+                                .tint(.cyan)
+                                .scaleEffect(x: 1, y: 1.7, anchor: .center)
+                                .padding(.vertical, 6)
+                            HStack {
+                                Text("Dry air")
+                                Spacer()
+                                Text("Humid air")
+                            }
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        }
+                        .padding(18)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                    } else if title == "WIND" {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Wind speed").font(.headline)
+                            ProgressView(value: min(weather.current.windSpeed, 40), total: 40)
+                                .tint(.teal)
+                                .scaleEffect(x: 1, y: 1.7, anchor: .center)
+                                .padding(.vertical, 6)
+                            HStack {
+                                Text("Calm")
+                                Spacer()
+                                Text("Breezy")
+                                Spacer()
+                                Text("Strong")
+                            }
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                         }
                         .padding(18)
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
