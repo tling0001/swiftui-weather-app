@@ -55,9 +55,6 @@ struct ContentView: View {
                 dashboard
                     .navigationTitle(weather?.name ?? "Weather")
                     .navigationBarTitleDisplayMode(.large)
-                    .navigationDestination(isPresented: $showingRadarDetails) {
-                        if let weather { RadarDetailView(weather: weather) }
-                    }
             }
             .id(navigationResetID)
         }
@@ -325,6 +322,12 @@ struct ContentView: View {
                 Button { locationManager.requestLocation() } label: { Image(systemName: "location.fill") }
                     .accessibilityLabel("Use current location")
             }
+        }
+        // Keep radar navigation on the same stack as the dashboard. On iPhone,
+        // NavigationSplitView collapses the sidebar and detail into one stack;
+        // the dashboard may be a sidebar NavigationLink destination there.
+        .navigationDestination(isPresented: $showingRadarDetails) {
+            if let weather { RadarDetailView(weather: weather) }
         }
     }
 
