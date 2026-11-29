@@ -319,8 +319,6 @@ struct ContentView: View {
                     .disabled(isLoading)
                     .accessibilityLabel("Refresh forecast")
                 }
-                Button { locationManager.requestLocation() } label: { Image(systemName: "location.fill") }
-                    .accessibilityLabel("Use current location")
             }
         }
         // Keep radar navigation on the same stack as the dashboard. On iPhone,
