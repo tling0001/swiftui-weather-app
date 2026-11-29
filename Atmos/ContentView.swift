@@ -22,6 +22,7 @@ struct ContentView: View {
     @State private var navigationResetID = UUID()
     @AppStorage("weatherDetailsOrder") private var weatherDetailsOrderJSON = "[]"
     @State private var errorMessage: String?
+    @State private var suppressWeatherBrief = false
     @AppStorage("lastForecastUpdatedAt") private var lastUpdatedTimestamp = 0.0
     private var lastUpdatedAt: Date? { lastUpdatedTimestamp > 0 ? Date(timeIntervalSince1970: lastUpdatedTimestamp) : nil }
     @AppStorage("savedWeatherPlaces") private var savedPlacesJSON = "[]"
@@ -257,7 +258,12 @@ struct ContentView: View {
                     ScrollView(showsIndicators: false) {
                         LazyVStack(spacing: 20) {
                             hero(weather)
-                            weatherBrief(weather)
+                            AlertsListView(weather: weather) { hasPriorityAlert in
+                                withAnimation(.snappy(duration: 0.25)) {
+                                    suppressWeatherBrief = hasPriorityAlert
+                                }
+                            }
+                            if !suppressWeatherBrief { weatherBrief(weather) }
                             if wide {
                                 HStack(alignment: .top, spacing: 20) {
                                     LazyVStack(spacing: 18) {
@@ -268,7 +274,6 @@ struct ContentView: View {
                                         hourlyCard(weather)
                                         detailsGrid(weather, columns: geometry.size.width >= 980 ? 3 : 2)
                                         radarCard(weather)
-                                        AlertsListView(weather: weather)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .top)
                                 }
@@ -277,7 +282,6 @@ struct ContentView: View {
                                 forecastCard(weather)
                                 detailsGrid(weather, columns: 2)
                                 radarCard(weather)
-                                AlertsListView(weather: weather)
                             }
                             attribution
                         }
@@ -1276,50 +1280,72 @@ private struct SavedCityRow: View {
 
 private struct AlertsListView: View {
     let weather: WeatherSnapshot
+    var onPriorityAlertChange: (Bool) -> Void = { _ in }
     @State private var alerts: [WeatherAlert] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
     private let service = WeatherAlertsService()
 
+    private var hasPriorityAlert: Bool {
+        alerts.contains {
+            let severity = $0.severity?.lowercased()
+            return severity == "extreme" || severity == "severe"
+        }
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("Weather alerts", systemImage: "exclamationmark.triangle")
-                .font(.headline)
-            if isLoading {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Checking active alerts…").font(.subheadline).foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 8)
-            } else if let errorMessage {
-                Label(errorMessage, systemImage: "wifi.slash")
-                    .font(.subheadline).foregroundStyle(.secondary)
-            } else if alerts.isEmpty {
-                Label("No active alerts for this location", systemImage: "checkmark.seal")
-                    .font(.subheadline).foregroundStyle(.secondary)
-            } else {
-                ForEach(alerts) { alert in
-                    NavigationLink {
-                        AlertDetailView(alert: alert)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(alert.event)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(alert.severity == "Extreme" || alert.severity == "Severe" ? .red : .orange)
-                            Text(alert.headline ?? alert.description ?? "Active weather alert")
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+        Group {
+            if !isLoading && errorMessage == nil && !alerts.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(alerts) { alert in
+                        NavigationLink {
+                            AlertDetailView(alert: alert)
+                        } label: {
+                            HStack(alignment: .center, spacing: 12) {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                                    .font(.title3)
+                                    .foregroundStyle(severityColor(for: alert))
+                                    .frame(width: 28)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(alert.event)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(severityColor(for: alert))
+                                        .lineLimit(1)
+                                    Text(alert.headline ?? alert.description ?? "Active weather alert")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
+                                }
+                                Spacer(minLength: 4)
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 14)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
-                        .background(.quaternary, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .buttonStyle(.plain)
+                        .accessibilityHint("Opens alert details and official safety instructions")
                     }
-                    .buttonStyle(.plain)
                 }
+                .transition(.move(edge: .top).combined(with: .opacity))
             }
         }
-        .task(id: weather.latitude) { await refresh() }
+        .task(id: "\\(weather.latitude),\\(weather.longitude)") { await refresh() }
         .refreshable { await refresh() }
+    }
+
+    private func severityColor(for alert: WeatherAlert) -> Color {
+        switch alert.severity?.lowercased() {
+        case "extreme", "severe": .red
+        case "moderate": .orange
+        case "minor": .yellow
+        default: .secondary
+        }
     }
 
     private func refresh() async {
@@ -1328,8 +1354,11 @@ private struct AlertsListView: View {
         do {
             alerts = try await service.activeAlerts(latitude: weather.latitude, longitude: weather.longitude)
             errorMessage = nil
+            onPriorityAlertChange(hasPriorityAlert)
         } catch {
+            alerts = []
             errorMessage = error.localizedDescription
+            onPriorityAlertChange(false)
         }
     }
 }
