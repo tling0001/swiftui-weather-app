@@ -1318,6 +1318,8 @@ private struct SavedCityRow: View {
                      (failed ? failureReason : place.country.isEmpty ? "Saved location" : place.country))
                     .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 if let snapshot {
+                    Text("H: \(Int(snapshot.current.high.rounded()))°  L: \(Int(snapshot.current.low.rounded()))°")
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                     WeatherAlertStatus(latitude: snapshot.latitude, longitude: snapshot.longitude)
                 }
             }
@@ -1327,8 +1329,6 @@ private struct SavedCityRow: View {
                     Text("\(Int(snapshot.current.temperature.rounded()))\(temperatureUnit.symbol)")
                         .font(.system(size: 27, weight: .regular, design: .rounded))
                         .monospacedDigit().foregroundStyle(.primary)
-                    Text("H: \(Int(snapshot.current.high.rounded()))°  L: \(Int(snapshot.current.low.rounded()))°")
-                        .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
                 }
             } else if failed {
                 Image(systemName: "wifi.slash").foregroundStyle(.tertiary)
