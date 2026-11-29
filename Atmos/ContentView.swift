@@ -71,7 +71,7 @@ struct ContentView: View {
                                             .foregroundStyle(.secondary)
                                     }
                                     Spacer(minLength: 4)
-                                    Text("\(Int(currentLocationWeather.current.temperature.rounded()))°")
+                                    Text("\(Int(currentLocationWeather.current.temperature.rounded()))\(temperatureUnit.symbol)")
                                         .font(.system(size: 29, weight: .regular, design: .rounded))
                                         .monospacedDigit()
                                 }
@@ -671,7 +671,7 @@ private struct SavedCityRow: View {
             .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
         .buttonStyle(.plain)
-        .task(id: place.id) {
+        .task(id: "\(place.id)-\(temperatureUnit.rawValue)-\(windUnit.rawValue)-\(precipitationUnit.rawValue)") {
             do {
                 snapshot = try await service.forecast(
                     latitude: place.latitude,
