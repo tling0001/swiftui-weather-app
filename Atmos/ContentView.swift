@@ -1315,18 +1315,96 @@ private struct AlertsListView: View {
 
 private struct AlertDetailView: View {
     let alert: WeatherAlert
-    var body: some View {
-        List {
-            Section("Alert") {
-                Text(alert.headline ?? alert.event).font(.headline)
-                if let severity = alert.severity { LabeledContent("Severity", value: severity) }
-                if let urgency = alert.urgency { LabeledContent("Urgency", value: urgency) }
-                if let expires = alert.expires { LabeledContent("Expires", value: expires) }
-            }
-            if let description = alert.description { Section("Details") { Text(description).textSelection(.enabled) } }
-            if let instruction = alert.instruction { Section("What to do") { Text(instruction).textSelection(.enabled) } }
+
+    private var severityColor: Color {
+        switch alert.severity?.lowercased() {
+        case "extreme": .red
+        case "severe": .orange
+        case "moderate": .yellow
+        case "minor": .green
+        default: .secondary
         }
-        .navigationTitle(alert.event)
+    }
+
+    private func formattedDate(_ value: String?) -> String? {
+        guard let value, let date = ISO8601DateFormatter().date(from: value) else { return nil }
+        return date.formatted(date: .complete, time: .shortened)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                        Text((alert.severity ?? "Weather").uppercased() + " ALERT")
+                            .tracking(0.7)
+                            .font(.caption.weight(.bold))
+                        Spacer()
+                        Text(alert.urgency ?? "Active")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                            .background(.thinMaterial, in: Capsule())
+                    }
+                    .foregroundStyle(severityColor)
+                    Text(alert.event).font(.title2.weight(.bold)).foregroundStyle(.primary)
+                    if let headline = alert.headline, headline != alert.event {
+                        Text(headline).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    HStack(spacing: 16) {
+                        if let effective = formattedDate(alert.effective) {
+                            Label { Text("Starts\\n\\(effective)") } icon: { Image(systemName: "clock") }
+                        }
+                        if let expires = formattedDate(alert.expires) {
+                            Label { Text("Ends\\n\\(expires)") } icon: { Image(systemName: "calendar") }
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(18)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(severityColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+
+                if let description = alert.description, !description.isEmpty {
+                    VStack(alignment: .leading, spacing: 9) {
+                        Label("What is happening", systemImage: "text.alignleft").font(.headline)
+                        Text(description).font(.subheadline).textSelection(.enabled)
+                    }
+                    .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                }
+
+                if let instruction = alert.instruction, !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    VStack(alignment: .leading, spacing: 9) {
+                        Label("Official safety instructions", systemImage: "shield.lefthalf.filled")
+                            .font(.headline).foregroundStyle(severityColor)
+                        Text(instruction).font(.subheadline).textSelection(.enabled)
+                    }
+                    .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(severityColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("Stay informed", systemImage: "info.circle").font(.headline)
+                        Text("No specific instructions were included in this alert. Monitor updates from your local National Weather Service office and follow guidance from local emergency management.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                }
+
+                Text("Alert information provided by the U.S. National Weather Service. Conditions and instructions may change; check official updates.")
+                    .font(.caption2).foregroundStyle(.secondary)
+                    .padding(.horizontal, 4)
+            }
+            .padding(18)
+            .frame(maxWidth: 760)
+            .frame(maxWidth: .infinity)
+        }
+        .navigationTitle("Alert details")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
