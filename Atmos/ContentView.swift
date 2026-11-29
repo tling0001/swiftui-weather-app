@@ -583,7 +583,9 @@ struct ContentView: View {
                 ForEach(weatherDetailOrder, id: \.self) { title in
                     weatherDetailTile(title, weather: weather)
                         .onDrag {
-                            draggedWeatherDetail = title
+                            withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) {
+                                draggedWeatherDetail = title
+                            }
                             return NSItemProvider(object: title as NSString)
                         } preview: {
                             weatherDetailTile(title, weather: weather, dragPreview: true)
@@ -597,9 +599,11 @@ struct ContentView: View {
                             }),
                             draggedItem: $draggedWeatherDetail
                         ))
-                        .zIndex(draggedWeatherDetail == title ? -1 : 0)
+                        .zIndex(draggedWeatherDetail == title ? 1 : 0)
                 }
             }
+            .animation(.spring(response: 0.38, dampingFraction: 0.78), value: weatherDetailOrder)
+            .animation(.spring(response: 0.38, dampingFraction: 0.78), value: draggedWeatherDetail)
         }
     }
 
@@ -655,13 +659,7 @@ struct ContentView: View {
                         palette: WeatherTilePalette, dragPreview: Bool = false) -> some View {
         let tileShape = RoundedRectangle(cornerRadius: 25, style: .continuous)
         if draggedWeatherDetail == title && !dragPreview {
-            RoundedRectangle(cornerRadius: 25, style: .continuous)
-                .fill(.quaternary.opacity(0.18))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 25, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.22),
-                            style: StrokeStyle(lineWidth: 1.2, dash: [7, 6]))
-                }
+            Color.clear
                 .frame(maxWidth: .infinity, minHeight: 168, maxHeight: 168)
                 .accessibilityLabel("Empty space for moving \(metricTitle(title))")
         } else {
@@ -771,8 +769,9 @@ struct ContentView: View {
 
     @MainActor
     private func selectSearchPlace(_ place: GeocodingResult) async {
-        await loadWeather(latitude: place.latitude, longitude: place.longitude,
+        let loaded = await loadWeather(latitude: place.latitude, longitude: place.longitude,
             name: place.name, country: place.country ?? "")
+        guard loaded else { return }
         let saved = SavedWeatherPlace(place)
         if !savedPlaces.contains(saved) { save(savedPlaces + [saved]) }
         sidebarSearchQuery = ""
@@ -789,7 +788,8 @@ struct ContentView: View {
         } catch { errorMessage = error.localizedDescription }
     }
 
-    private func loadWeather(latitude: Double, longitude: Double, name: String, country: String = "") async {
+    @discardableResult
+    private func loadWeather(latitude: Double, longitude: Double, name: String, country: String = "") async -> Bool {
         isLoading = true
         defer { isLoading = false }
         do {
@@ -797,11 +797,15 @@ struct ContentView: View {
                 latitude: latitude, longitude: longitude, placeName: name, country: country,
                 temperatureUnit: temperatureUnit, windUnit: windUnit, precipitationUnit: precipitationUnit
             )
-            withAnimation(.smooth(duration: 0.35)) { weather = snapshot }
+            withAnimation(.smooth(duration: 0.42)) { weather = snapshot }
             lastUpdatedTimestamp = Date.now.timeIntervalSince1970
             WidgetWeatherCache.save(snapshot)
             WidgetCenter.shared.reloadAllTimelines()
-        } catch { errorMessage = error.localizedDescription }
+            return true
+        } catch {
+            errorMessage = error.localizedDescription
+            return false
+        }
     }
 
     private func reload(_ snapshot: WeatherSnapshot) async {
@@ -1126,7 +1130,9 @@ private struct WeatherDetailReorderDelegate: DropDelegate {
     func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
 
     func performDrop(info: DropInfo) -> Bool {
-        draggedItem = nil
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) {
+            draggedItem = nil
+        }
         return true
     }
 }
@@ -1387,26 +1393,32 @@ private struct CitySearchSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if query.isEmpty {
-                    Section {
+            ScrollView(showsIndicators: false) {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    if query.isEmpty {
                         ContentUnavailableView("Search for a city", systemImage: "magnifyingglass",
                             description: Text("Find a place by city, region, or ZIP code."))
-                            .listRowBackground(Color.clear)
+                            .frame(maxWidth: .infinity, minHeight: 220)
+                    } else if isSearching {
+                        ProgressView("Finding places…")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 32)
+                    } else if let errorMessage {
+                        ContentUnavailableView(errorMessage, systemImage: "location.slash")
+                            .frame(maxWidth: .infinity, minHeight: 180)
+                    } else if results.isEmpty {
+                        ContentUnavailableView("No places found", systemImage: "map",
+                            description: Text("Try another city or ZIP code."))
+                            .frame(maxWidth: .infinity, minHeight: 180)
                     }
-                } else if isSearching {
-                    ProgressView("Finding places…").frame(maxWidth: .infinity).listRowBackground(Color.clear)
-                } else if let errorMessage {
-                    ContentUnavailableView(errorMessage, systemImage: "location.slash")
-                        .listRowBackground(Color.clear)
-                } else if results.isEmpty {
-                    ContentUnavailableView("No places found", systemImage: "map",
-                        description: Text("Try another city or ZIP code."))
-                        .listRowBackground(Color.clear)
-                }
 
-                if !results.isEmpty {
-                    Section("Places") {
+                    if !results.isEmpty {
+                        Text("PLACES")
+                            .font(.caption.weight(.semibold))
+                            .tracking(0.65)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 5)
+                            .padding(.top, 8)
                         ForEach(results) { place in
                             Button {
                                 Task {
@@ -1420,8 +1432,12 @@ private struct CitySearchSheet: View {
                         }
                     }
                 }
+                .padding(.horizontal, 18)
+                .padding(.top, 12)
+                .padding(.bottom, 28)
+                .frame(maxWidth: 680)
+                .frame(maxWidth: .infinity)
             }
-            .listStyle(.insetGrouped)
             .navigationTitle("Search places")
             .navigationBarTitleDisplayMode(.large)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
