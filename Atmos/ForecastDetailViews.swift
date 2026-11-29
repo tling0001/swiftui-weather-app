@@ -12,6 +12,10 @@ struct HourlyForecastView: View {
         hours.first { $0.id == selectedHourID } ?? hours.first
     }
 
+    private var temperatureAxisIndices: [Int] {
+        Array(stride(from: 0, to: hours.count, by: 8))
+    }
+
     private var precipitationChart: some View {
         Chart {
             ForEach(hours) { hour in
@@ -90,22 +94,31 @@ struct HourlyForecastView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Temperature")
                         .font(.title3.weight(.semibold))
-                    Chart(hours) { hour in
-                        AreaMark(x: .value("Time", hour.hourLabel), y: .value("Temperature", hour.temperature))
-                            .foregroundStyle(LinearGradient(colors: [.orange.opacity(0.25), .orange.opacity(0.02)], startPoint: .top, endPoint: .bottom))
-                            .interpolationMethod(.catmullRom)
-                        LineMark(x: .value("Time", hour.hourLabel), y: .value("Temperature", hour.temperature))
-                            .foregroundStyle(.orange)
-                            .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
-                            .interpolationMethod(.catmullRom)
-                        if hour.id == selected?.id {
-                            RuleMark(x: .value("Selected", hour.hourLabel))
-                                .foregroundStyle(.secondary.opacity(0.5))
+                    Chart {
+                        ForEach(hours.indices, id: \.self) { index in
+                            let hour = hours[index]
+                            AreaMark(x: .value("Hour index", index), y: .value("Temperature", hour.temperature))
+                                .foregroundStyle(LinearGradient(colors: [.orange.opacity(0.25), .orange.opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                                .interpolationMethod(.catmullRom)
+                            LineMark(x: .value("Hour index", index), y: .value("Temperature", hour.temperature))
+                                .foregroundStyle(.orange)
+                                .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
+                                .interpolationMethod(.catmullRom)
+                            if hour.id == selected?.id {
+                                RuleMark(x: .value("Selected hour", index))
+                                    .foregroundStyle(.secondary.opacity(0.5))
+                            }
                         }
                     }
                     .chartXAxis {
-                        AxisMarks(values: .automatic(desiredCount: 6)) { _ in
-                            AxisValueLabel().font(.caption2).foregroundStyle(.secondary)
+                        AxisMarks(values: temperatureAxisIndices) { axisValue in
+                            AxisValueLabel {
+                                if let index = axisValue.as(Int.self), hours.indices.contains(index) {
+                                    Text(hours[index].hourLabel)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
                         }
                     }
                     .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) }
@@ -198,6 +211,9 @@ struct TenDayForecastView: View {
     private var selectedHours: [HourlyForecast] {
         guard let selectedDay else { return [] }
         return weather.hourly.filter { $0.time.hasPrefix(selectedDay.date) }
+    }
+    private var selectedHourAxisIndices: [Int] {
+        Array(stride(from: 0, to: selectedHours.count, by: 4))
     }
     private var temperatureRange: ClosedRange<Double> {
         let lows = weather.daily.map(\.low)
@@ -311,18 +327,31 @@ struct TenDayForecastView: View {
                                 description: Text("Hourly predictions are not available for this day."))
                                 .frame(minHeight: 130)
                         } else {
-                            Chart(selectedHours) { hour in
-                                AreaMark(x: .value("Hour", hour.hourLabel), y: .value("Temperature", hour.temperature))
-                                    .foregroundStyle(.orange.opacity(0.14))
-                                    .interpolationMethod(.catmullRom)
-                                LineMark(x: .value("Hour", hour.hourLabel), y: .value("Temperature", hour.temperature))
-                                    .foregroundStyle(.orange)
-                                    .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
-                                    .interpolationMethod(.catmullRom)
-                                PointMark(x: .value("Hour", hour.hourLabel), y: .value("Temperature", hour.temperature))
-                                    .foregroundStyle(.orange)
+                            Chart {
+                                ForEach(selectedHours.indices, id: \.self) { index in
+                                    let hour = selectedHours[index]
+                                    AreaMark(x: .value("Hour index", index), y: .value("Temperature", hour.temperature))
+                                        .foregroundStyle(.orange.opacity(0.14))
+                                        .interpolationMethod(.catmullRom)
+                                    LineMark(x: .value("Hour index", index), y: .value("Temperature", hour.temperature))
+                                        .foregroundStyle(.orange)
+                                        .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
+                                        .interpolationMethod(.catmullRom)
+                                    PointMark(x: .value("Hour index", index), y: .value("Temperature", hour.temperature))
+                                        .foregroundStyle(.orange)
+                                }
                             }
-                            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 6)) { _ in AxisValueLabel().font(.caption2) } }
+                            .chartXAxis {
+                                AxisMarks(values: selectedHourAxisIndices) { axisValue in
+                                    AxisValueLabel {
+                                        if let index = axisValue.as(Int.self), selectedHours.indices.contains(index) {
+                                            Text(selectedHours[index].hourLabel)
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                }
+                            }
                             .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) }
                             .frame(height: 170)
 
