@@ -85,6 +85,9 @@ struct ForecastResponse: Decodable {
         let wind_speed_10m: Double
     }
     struct Hourly: Decodable {
+        enum CodingKeys: String, CodingKey {
+            case time, temperature_2m, precipitation_probability, weather_code
+        }
         let time: [String]
         let temperature_2m: [Double]
         let precipitation_probability: [Int?]
@@ -99,6 +102,10 @@ struct ForecastResponse: Decodable {
         }
     }
     struct Daily: Decodable {
+        enum CodingKeys: String, CodingKey {
+            case time, temperature_2m_max, temperature_2m_min, weather_code
+            case precipitation_probability_max, sunrise, sunset, uv_index_max
+        }
         let time: [String]
         let temperature_2m_max: [Double]
         let temperature_2m_min: [Double]
