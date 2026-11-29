@@ -1250,7 +1250,7 @@ private struct SavedCityRow: View {
                 failed = true
                 failureReason = error.localizedDescription
             }
-            .opacity(draggedWeatherDetail == title && !dragPreview ? 0.40 : 1)
+        }
     }
 }
 
