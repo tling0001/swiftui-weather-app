@@ -39,6 +39,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.tling0001.Atmos.WeatherWidget
-        INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: AtmosWeatherWidget/Info.plist
+        APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
         CODE_SIGN_ENTITLEMENTS: AtmosWeatherWidget/AtmosWeatherWidget.entitlements
