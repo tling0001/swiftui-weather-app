@@ -725,7 +725,7 @@ private struct WeatherDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     private var value: String {
-        switch title {
+        return switch title {
         case "UV INDEX": String(format: "%.0f", weather.current.uvIndex)
         case "WIND": "\(Int(weather.current.windSpeed.rounded())) \(windUnit == .mph ? "mph" : "km/h")"
         case "HUMIDITY": "\(weather.current.humidity)%"
@@ -736,7 +736,7 @@ private struct WeatherDetailSheet: View {
     }
 
     private var symbol: String {
-        switch title {
+        return switch title {
         case "UV INDEX": "sun.max.fill"
         case "WIND": "wind"
         case "HUMIDITY": "humidity.fill"
@@ -747,7 +747,7 @@ private struct WeatherDetailSheet: View {
     }
 
     private var explanation: String {
-        switch title {
+        return switch title {
         case "UV INDEX": "The UV index measures the strength of the sun's ultraviolet radiation. \(uvText(weather.current.uvIndex))"
         case "WIND": "Wind speed at your location. Conditions can feel different when gusts are stronger."
         case "HUMIDITY": "Relative humidity shows how much moisture is in the air compared with the maximum it can hold."
@@ -758,7 +758,7 @@ private struct WeatherDetailSheet: View {
     }
 
     private var chartTitle: String {
-        switch title {
+        return switch title {
         case "WIND": "Wind trend"
         case "HUMIDITY": "Hourly humidity"
         case "UV INDEX": "UV outlook"
@@ -767,7 +767,7 @@ private struct WeatherDetailSheet: View {
     }
 
     private var chartValues: [Double] {
-        switch title {
+        return switch title {
         case "WIND": Array(repeating: weather.current.windSpeed, count: min(weather.hourly.count, 12))
         case "HUMIDITY": Array(repeating: Double(weather.current.humidity), count: min(weather.hourly.count, 12))
         case "UV INDEX": weather.daily.prefix(10).map { _ in weather.current.uvIndex }
@@ -865,7 +865,7 @@ private struct WeatherDetailSheet: View {
 }
 
 private func detailPalette(_ title: String) -> [Color] {
-    switch title {
+    return switch title {
     case "PRECIPITATION", "WIND": [Color.orange.opacity(0.20), Color.yellow.opacity(0.12)]
     case "SUNRISE & SUNSET": [Color.purple.opacity(0.17), Color.pink.opacity(0.10)]
     case "UV INDEX": [Color.purple.opacity(0.18), Color.indigo.opacity(0.10)]
@@ -877,7 +877,7 @@ private func detailPalette(_ title: String) -> [Color] {
 private enum WeatherTilePalette {
     case peach, lavender, mint, blue
     var colors: [Color] {
-        switch self {
+        return switch self {
         case .peach: [Color(red: 1.0, green: 0.91, blue: 0.83), Color(red: 1.0, green: 0.96, blue: 0.90)]
         case .lavender: [Color(red: 0.91, green: 0.90, blue: 1.0), Color(red: 0.97, green: 0.95, blue: 1.0)]
         case .mint: [Color(red: 0.83, green: 0.96, blue: 0.88), Color(red: 0.92, green: 0.98, blue: 0.94)]
@@ -891,7 +891,7 @@ private enum WeatherTileShapeKind { case rounded, circle, scalloped }
 private struct WeatherTileShape: Shape {
     let kind: WeatherTileShapeKind
     func path(in rect: CGRect) -> Path {
-        switch kind {
+        return switch kind {
         case .rounded:
             RoundedRectangle(cornerRadius: 25, style: .continuous).path(in: rect)
         case .circle:
