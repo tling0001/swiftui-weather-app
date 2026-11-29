@@ -672,12 +672,7 @@ struct ContentView: View {
     private func detail(_ title: String, value: String, symbol: String, note: String,
                         palette: WeatherTilePalette, dragPreview: Bool = false) -> some View {
         let tileShape = RoundedRectangle(cornerRadius: 25, style: .continuous)
-        if draggedWeatherDetail == title && !dragPreview {
-            Color.clear
-                .frame(maxWidth: .infinity, minHeight: 168, maxHeight: 168)
-                .accessibilityLabel("Empty space for moving \(metricTitle(title))")
-        } else {
-            Button {
+        Button {
                 if !dragPreview { selectedWeatherDetail = title }
             } label: {
                 VStack(alignment: .leading, spacing: 8) {
@@ -707,10 +702,8 @@ struct ContentView: View {
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, minHeight: 168, maxHeight: 168, alignment: .leading)
+                .background(palette.tint.opacity(colorScheme == .dark ? 0.20 : 0.12), in: tileShape)
                 .background(.regularMaterial, in: tileShape)
-                .overlay { tileShape.fill(palette.tint.opacity(colorScheme == .dark ? 0.16 : 0.10)) }
-                .glassEffect(.regular.interactive(), in: tileShape)
-                .overlay { tileShape.strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045), lineWidth: 0.8) }
                 .contentShape(tileShape)
             }
             .buttonStyle(.plain)
@@ -1270,7 +1263,7 @@ private struct SavedCityRow: View {
                 failed = true
                 failureReason = error.localizedDescription
             }
-        }
+            .opacity(draggedWeatherDetail == title && !dragPreview ? 0.40 : 1)
     }
 }
 
