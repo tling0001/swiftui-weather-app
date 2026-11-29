@@ -102,10 +102,43 @@ struct WeatherAlertsService {
         return try JSONDecoder().decode(WeatherAlertResponse.self, from: data).features
     }
 }
+struct RadarFrame: Identifiable, Sendable {
+    let time: Int
+    let path: String
+    var id: Int { time }
+    var date: Date { Date(timeIntervalSince1970: TimeInterval(time)) }
+}
+
+struct RadarFrameCatalog: Sendable {
+    let host: String
+    let frames: [RadarFrame]
+
+    static func fetch() async throws -> RadarFrameCatalog {
+        let url = URL(string: "https://api.rainviewer.com/public/weather-maps.json")!
+        let (data, response) = try await URLSession.shared.data(from: url)
+        guard (response as? HTTPURLResponse)?.statusCode == 200,
+              let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let radar = root["radar"] as? [String: Any] else {
+            throw URLError(.badServerResponse)
+        }
+        let host = root["host"] as? String ?? "https://tilecache.rainviewer.com"
+        let past = radar["past"] as? [[String: Any]] ?? []
+        let nowcast = radar["nowcast"] as? [[String: Any]] ?? []
+        let frames = (past + nowcast).compactMap { item -> RadarFrame? in
+            guard let time = item["time"] as? Int, let path = item["path"] as? String else { return nil }
+            return RadarFrame(time: time, path: path)
+        }
+        guard !frames.isEmpty else { throw URLError(.zeroByteResource) }
+        return RadarFrameCatalog(host: host, frames: frames)
+    }
+}
+
 struct RainRadarMap: View {
     let coordinate: CLLocationCoordinate2D
+    var framePath: String? = nil
+    var radarHost: String = "https://tilecache.rainviewer.com"
     var body: some View {
-        RainRadarMapRepresentable(coordinate: coordinate)
+        RainRadarMapRepresentable(coordinate: coordinate, framePath: framePath, radarHost: radarHost)
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .overlay(alignment: .topLeading) {
                 Label("Radar", systemImage: "dot.radiowaves.left.and.right")
@@ -120,8 +153,12 @@ struct RainRadarMap: View {
             }
     }
 }
+
 private struct RainRadarMapRepresentable: UIViewRepresentable {
     let coordinate: CLLocationCoordinate2D
+    let framePath: String?
+    let radarHost: String
+
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
         map.delegate = context.coordinator
@@ -129,31 +166,46 @@ private struct RainRadarMapRepresentable: UIViewRepresentable {
         map.showsScale = true
         map.pointOfInterestFilter = .excludingAll
         map.setRegion(MKCoordinateRegion(center: coordinate, latitudinalMeters: 180_000, longitudinalMeters: 180_000), animated: false)
-        context.coordinator.loadRadar(on: map)
+        context.coordinator.updateFrame(path: framePath, host: radarHost, on: map)
         return map
     }
+
     func updateUIView(_ map: MKMapView, context: Context) {
         if abs(map.centerCoordinate.latitude - coordinate.latitude) > 0.01 || abs(map.centerCoordinate.longitude - coordinate.longitude) > 0.01 {
             map.setRegion(MKCoordinateRegion(center: coordinate, latitudinalMeters: 180_000, longitudinalMeters: 180_000), animated: true)
         }
+        context.coordinator.updateFrame(path: framePath, host: radarHost, on: map)
     }
+
     func makeCoordinator() -> Coordinator { Coordinator() }
+
     final class Coordinator: NSObject, MKMapViewDelegate {
         private var overlay: MKTileOverlay?
-        func loadRadar(on map: MKMapView) {
-            Task {
-                do {
-                    let (data, _) = try await URLSession.shared.data(from: URL(string: "https://api.rainviewer.com/public/weather-maps.json")!)
-                    let root = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-                    let host = root?["host"] as? String ?? "https://tilecache.rainviewer.com"
-                    let past = (root?["radar"] as? [String: Any])?["past"] as? [[String: Any]]
-                    guard let latest = past?.last, let path = latest["path"] as? String else { return }
-                    let tiles = MKTileOverlay(urlTemplate: "\(host)\(path)/256/{z}/{x}/{y}/2/1_1.png")
-                    tiles.canReplaceMapContent = false
-                    await MainActor.run { overlay = tiles; map.addOverlay(tiles, level: .aboveLabels) }
-                } catch { }
+        private var currentTemplate: String?
+
+        func updateFrame(path: String?, host: String, on map: MKMapView) {
+            if let path {
+                install(path: path, host: host, on: map)
+            } else if currentTemplate == nil {
+                Task {
+                    guard let catalog = try? await RadarFrameCatalog.fetch(),
+                          let latest = catalog.frames.filter({ $0.time <= Int(Date().timeIntervalSince1970) }).last else { return }
+                    await MainActor.run { install(path: latest.path, host: catalog.host, on: map) }
+                }
             }
         }
+
+        private func install(path: String, host: String, on map: MKMapView) {
+            let template = "\(host)\(path)/256/{z}/{x}/{y}/2/1_1.png"
+            guard template != currentTemplate else { return }
+            currentTemplate = template
+            if let overlay { map.removeOverlay(overlay) }
+            let tiles = MKTileOverlay(urlTemplate: template)
+            tiles.canReplaceMapContent = false
+            overlay = tiles
+            map.addOverlay(tiles, level: .aboveLabels)
+        }
+
         func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
             if let tiles = overlay as? MKTileOverlay { return MKTileOverlayRenderer(tileOverlay: tiles) }
             return MKOverlayRenderer(overlay: overlay)
