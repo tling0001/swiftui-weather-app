@@ -1,5 +1,6 @@
 import SwiftUI
 import Charts
+import MapKit
 
 struct HourlyForecastView: View {
     let weather: WeatherSnapshot
