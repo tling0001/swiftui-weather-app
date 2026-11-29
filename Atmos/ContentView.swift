@@ -133,7 +133,8 @@ struct ContentView: View {
                                         Text(currentLocationWeather.name).font(.headline).lineLimit(1)
                                         Text(WeatherSymbol.description(for: currentLocationWeather.current.weatherCode))
                                             .font(.subheadline).foregroundStyle(.secondary)
-                                        Text("H: \(Int(currentLocationWeather.current.high.rounded()))°  L: \(Int(currentLocationWeather.current.low.rounded()))°")
+                                        
+                                        WeatherAlertStatus(latitude: currentLocationWeather.latitude, longitude: currentLocationWeather.longitude)Text("H: \(Int(currentLocationWeather.current.high.rounded()))°  L: \(Int(currentLocationWeather.current.low.rounded()))°")
                                             .font(.caption).foregroundStyle(.secondary)
                                     }
                                     Spacer(minLength: 4)
