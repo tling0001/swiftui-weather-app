@@ -114,9 +114,6 @@ struct ContentView: View {
                                     precipitationUnit: precipitationUnit
                                 ) {
                                     selectedSection = .place(place.id)
-                                    Task {
-                                        await loadWeather(latitude: place.latitude, longitude: place.longitude, name: place.name, country: place.country)
-                                    }
                                 }
                                 .background(selectedSection == .place(place.id) ? Color.accentColor.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                                 .contextMenu {
