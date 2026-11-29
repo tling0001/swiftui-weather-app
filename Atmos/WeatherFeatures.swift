@@ -2,6 +2,33 @@ import Foundation
 import MapKit
 import SwiftUI
 
+import SwiftUI
+
+struct WeatherConditionSymbolStyle: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    let weatherCode: Int
+
+    private var cloudColor: Color {
+        colorScheme == .light
+            ? Color(red: 0.36, green: 0.48, blue: 0.58)
+            : Color.white
+    }
+
+    private var accentColor: Color {
+        switch weatherCode {
+        case 51...67, 71...82, 85...86: return .cyan
+        case 95...99: return .yellow
+        default: return .yellow
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .symbolRenderingMode(.palette)
+            .foregroundStyle(cloudColor, accentColor)
+    }
+}
+
 enum TemperatureUnit: String, CaseIterable, Identifiable {
     case fahrenheit, celsius
     var id: String { rawValue }
