@@ -248,6 +248,8 @@ struct ContentView: View {
                                     LazyVStack(spacing: 18) {
                                         hourlyCard(weather)
                                         detailsGrid(weather, columns: 2)
+                                        radarCard(weather)
+                                        AlertsListView(weather: weather)
                                     }
                                     LazyVStack(spacing: 18) {
                                         forecastCard(weather)
@@ -257,6 +259,8 @@ struct ContentView: View {
                                 hourlyCard(weather)
                                 forecastCard(weather)
                                 detailsGrid(weather, columns: 2)
+                                radarCard(weather)
+                                AlertsListView(weather: weather)
                             }
                             attribution
                         }
@@ -519,8 +523,6 @@ struct ContentView: View {
                         .zIndex(draggedWeatherDetail == title ? 1 : 0)
                 }
             }
-            radarCard(weather)
-            AlertsListView(weather: weather)
         }
     }
 
