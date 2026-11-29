@@ -121,7 +121,7 @@ struct ContentView: View {
                             } label: {
                                 HStack(spacing: 13) {
                                     Image(systemName: WeatherSymbol.symbol(for: currentLocationWeather.current.weatherCode, isDay: currentLocationWeather.current.isDay))
-                                        .symbolRenderingMode(.multicolor)
+                                        .modifier(WeatherConditionSymbolStyle(weatherCode: currentLocationWeather.current.weatherCode))
                                         .font(.system(size: 31))
                                         .frame(width: 42, height: 42)
                                     VStack(alignment: .leading, spacing: 3) {
@@ -427,7 +427,7 @@ struct ContentView: View {
                                     .font(.caption2.weight(.semibold))
                                     .lineLimit(1)
                                 Image(systemName: WeatherSymbol.symbol(for: hour.weatherCode))
-                                    .symbolRenderingMode(.multicolor)
+                                    .modifier(WeatherConditionSymbolStyle(weatherCode: hour.weatherCode))
                                     .font(.system(size: 23))
                                     .frame(height: 28)
                                 Text("\(Int(hour.temperature.rounded()))\(temperatureUnit.symbol)")
@@ -471,7 +471,7 @@ struct ContentView: View {
                         .font(.subheadline.weight(day.dayLabel == "Today" ? .semibold : .regular))
                         .frame(width: 43, alignment: .leading)
                     Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
-                        .symbolRenderingMode(.multicolor)
+                        .modifier(WeatherConditionSymbolStyle(weatherCode: day.weatherCode))
                         .font(.system(size: 19))
                         .frame(width: 22)
                     if day.precipitationProbability > 0 {
@@ -537,7 +537,7 @@ struct ContentView: View {
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                             Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
-                                .symbolRenderingMode(.multicolor)
+                                .modifier(WeatherConditionSymbolStyle(weatherCode: day.weatherCode))
                                 .font(.system(size: 23))
                                 .frame(height: 28)
                             if day.precipitationProbability > 0 {
@@ -949,7 +949,7 @@ private struct WeatherDetailSheet: View {
                                                 .font(.caption2.weight(.medium))
                                                 .foregroundStyle(.secondary)
                                             Image(systemName: WeatherSymbol.symbol(for: hour.weatherCode))
-                                                .symbolRenderingMode(.multicolor)
+                                                .modifier(WeatherConditionSymbolStyle(weatherCode: hour.weatherCode))
                                                 .font(.system(size: 21))
                                             Text("\(hour.precipitationProbability)%")
                                                 .font(.caption.weight(.semibold))
@@ -1229,7 +1229,7 @@ private struct SavedCityRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: snapshot.map { WeatherSymbol.symbol(for: $0.current.weatherCode, isDay: $0.current.isDay) } ?? "cloud.sun.fill")
-                .symbolRenderingMode(.multicolor)
+                .modifier(WeatherConditionSymbolStyle(weatherCode: snapshot?.current.weatherCode ?? 2))
                 .font(.system(size: 29))
                 .frame(width: 40, height: 42)
             VStack(alignment: .leading, spacing: 3) {
