@@ -5,59 +5,172 @@ import MapKit
 struct HourlyForecastView: View {
     let weather: WeatherSnapshot
     let temperatureUnit: TemperatureUnit
-    @State private var selectedHour: HourlyForecast.ID?
-    private var selected: HourlyForecast? { weather.hourly.first { $0.id == selectedHour } ?? weather.hourly.first }
+    @State private var selectedHourID: HourlyForecast.ID?
+
+    private var hours: [HourlyForecast] { Array(weather.hourly.prefix(48)) }
+    private var selected: HourlyForecast? {
+        hours.first { $0.id == selectedHourID } ?? hours.first
+    }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 18) {
                 if let selected {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(selected.hourLabel).font(.title2.weight(.semibold))
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text("\(Int(selected.temperature.rounded()))\(temperatureUnit.symbol)")
-                                .font(.system(size: 58, weight: .light, design: .rounded)).monospacedDigit()
-                            Label(WeatherSymbol.description(for: selected.weatherCode), systemImage: WeatherSymbol.symbol(for: selected.weatherCode))
-                                .font(.subheadline).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(selected.hourLabel)
+                            .font(.headline)
+                            .foregroundStyle(.secondary)
+                        HStack(alignment: .center, spacing: 14) {
+                            Image(systemName: WeatherSymbol.symbol(for: selected.weatherCode))
+                                .symbolRenderingMode(.multicolor)
+                                .font(.system(size: 54))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("\(Int(selected.temperature.rounded()))\(temperatureUnit.symbol)")
+                                    .font(.system(size: 54, weight: .light, design: .rounded))
+                                    .monospacedDigit()
+                                Text(WeatherSymbol.description(for: selected.weatherCode))
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            VStack(spacing: 5) {
+                                Image(systemName: "drop.fill").foregroundStyle(.cyan)
+                                Text("\(selected.precipitationProbability)%")
+                                    .font(.title3.weight(.semibold))
+                                    .monospacedDigit()
+                                Text("Rain")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
                         }
-                        Label("\(selected.precipitationProbability)% chance of precipitation", systemImage: "drop.fill")
-                            .font(.subheadline).foregroundStyle(.cyan)
+                        HStack(spacing: 8) {
+                            Label("Feels like forecast", systemImage: "thermometer.medium")
+                            Spacer()
+                            Text("Hourly conditions")
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     }
-                    .padding(20).frame(maxWidth: .infinity, alignment: .leading)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .padding(20)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
                 }
+
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("Next 24 hours").font(.headline)
-                    Chart(Array(weather.hourly.prefix(24))) { hour in
-                        LineMark(x: .value("Time", hour.hourLabel), y: .value("Temperature", hour.temperature))
-                            .interpolationMethod(.catmullRom).lineStyle(StrokeStyle(lineWidth: 3))
+                    Text("Temperature")
+                        .font(.title3.weight(.semibold))
+                    Chart(hours) { hour in
                         AreaMark(x: .value("Time", hour.hourLabel), y: .value("Temperature", hour.temperature))
-                            .foregroundStyle(.cyan.opacity(0.12))
-                        PointMark(x: .value("Time", hour.hourLabel), y: .value("Temperature", hour.temperature))
-                            .foregroundStyle(selectedHour == hour.id ? .orange : .cyan)
+                            .foregroundStyle(LinearGradient(colors: [.orange.opacity(0.25), .orange.opacity(0.02)], startPoint: .top, endPoint: .bottom))
+                            .interpolationMethod(.catmullRom)
+                        LineMark(x: .value("Time", hour.hourLabel), y: .value("Temperature", hour.temperature))
+                            .foregroundStyle(.orange)
+                            .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
+                            .interpolationMethod(.catmullRom)
+                        if hour.id == selected?.id {
+                            RuleMark(x: .value("Selected", hour.hourLabel))
+                                .foregroundStyle(.secondary.opacity(0.5))
+                        }
                     }
-                    .chartXAxis(.hidden).frame(height: 180)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
-                            ForEach(weather.hourly.prefix(48)) { hour in
-                                Button { withAnimation(.snappy) { selectedHour = hour.id } } label: {
-                                    VStack(spacing: 9) {
-                                        Text(hour.hourLabel).font(.caption.weight(.medium))
-                                        Image(systemName: WeatherSymbol.symbol(for: hour.weatherCode)).symbolRenderingMode(.multicolor)
-                                        Text("\(Int(hour.temperature.rounded()))°").font(.subheadline.weight(.semibold)).monospacedDigit()
-                                        Label("\(hour.precipitationProbability)%", systemImage: "drop.fill")
-                                            .font(.caption2).foregroundStyle(.cyan)
-                                    }
-                                    .frame(width: 64).padding(.vertical, 12)
-                                    .background(selectedHour == hour.id ? Color.cyan.opacity(0.16) : Color.clear, in: RoundedRectangle(cornerRadius: 18))
-                                }.buttonStyle(.plain)
+                    .chartXAxis {
+                        AxisMarks(values: .automatic(desiredCount: 6)) { _ in
+                            AxisValueLabel().font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) }
+                    .frame(height: 190)
+                }
+                .padding(18)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack {
+                        Text("Chance of precipitation")
+                            .font(.title3.weight(.semibold))
+                        Spacer()
+                        Text("Next 48 hours")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Chart(hours) { hour in
+                        BarMark(
+                            x: .value("Time", hour.hourLabel),
+                            y: .value("Chance", hour.precipitationProbability),
+                            width: .ratio(0.72)
+                        )
+                        .foregroundStyle(hour.precipitationProbability >= 50 ? Color.blue : Color.cyan)
+                        .cornerRadius(4)
+                    }
+                    .chartYScale(domain: 0...100)
+                    .chartYAxis {
+                        AxisMarks(position: .leading, values: [0, 25, 50, 75, 100]) {
+                            AxisValueLabel { value in
+                                if let amount = value.as(Int.self) { Text("\(amount)%") }
                             }
                         }
                     }
-                }.padding(18).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26))
-            }.padding(18)
+                    .chartXAxis(.hidden)
+                    .frame(height: 150)
+                    HStack {
+                        Label("Rain probability by hour", systemImage: "drop.fill")
+                        Spacer()
+                        Text("Tap an hour below")
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+                .padding(18)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Hourly timeline")
+                        .font(.title3.weight(.semibold))
+                    LazyVStack(spacing: 0) {
+                        ForEach(hours) { hour in
+                            Button {
+                                withAnimation(.snappy(duration: 0.25)) { selectedHourID = hour.id }
+                            } label: {
+                                HStack(spacing: 13) {
+                                    Text(hour.hourLabel)
+                                        .font(.subheadline.weight(.medium))
+                                        .frame(width: 72, alignment: .leading)
+                                    Image(systemName: WeatherSymbol.symbol(for: hour.weatherCode))
+                                        .symbolRenderingMode(.multicolor)
+                                        .font(.title3)
+                                        .frame(width: 30)
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(WeatherSymbol.description(for: hour.weatherCode))
+                                            .font(.subheadline)
+                                        Text("\(hour.precipitationProbability)% chance of rain")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Text("\(Int(hour.temperature.rounded()))\(temperatureUnit.symbol)")
+                                        .font(.title3.weight(.semibold))
+                                        .monospacedDigit()
+                                }
+                                .padding(.vertical, 11)
+                                .padding(.horizontal, 10)
+                                .background(selectedHourID == hour.id ? Color.cyan.opacity(0.13) : Color.clear,
+                                            in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            if hour.id != hours.last?.id { Divider().opacity(0.45) }
+                        }
+                    }
+                }
+                .padding(18)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            }
+            .padding(18)
+            .frame(maxWidth: 820)
+            .frame(maxWidth: .infinity)
         }
-        .navigationTitle("Hourly forecast").navigationBarTitleDisplayMode(.inline)
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle("Hourly forecast")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -65,45 +178,224 @@ struct TenDayForecastView: View {
     let weather: WeatherSnapshot
     let temperatureUnit: TemperatureUnit
     @State private var selectedDayID: DailyForecast.ID?
-    private var selectedDay: DailyForecast? { weather.daily.first { $0.id == selectedDayID } ?? weather.daily.first }
+
+    private var selectedDay: DailyForecast? {
+        weather.daily.first { $0.id == selectedDayID } ?? weather.daily.first
+    }
+    private var selectedHours: [HourlyForecast] {
+        guard let selectedDay else { return [] }
+        return weather.hourly.filter { $0.time.hasPrefix(selectedDay.date) }
+    }
+    private var temperatureRange: ClosedRange<Double> {
+        let lows = weather.daily.map(\.low)
+        let highs = weather.daily.map(\.high)
+        return (lows.min() ?? 0)...(highs.max() ?? 1)
+    }
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 18) {
                 if let selectedDay {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(selectedDay.dayLabel).font(.title2.weight(.semibold))
-                        HStack(spacing: 18) {
-                            Image(systemName: WeatherSymbol.symbol(for: selectedDay.weatherCode)).symbolRenderingMode(.multicolor).font(.system(size: 48))
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(selectedDay.date.formattedForecastDate)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.secondary)
+                        HStack(spacing: 14) {
+                            Image(systemName: WeatherSymbol.symbol(for: selectedDay.weatherCode))
+                                .symbolRenderingMode(.multicolor)
+                                .font(.system(size: 58))
+                                .frame(width: 72)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("\(Int(selectedDay.high.rounded()))° / \(Int(selectedDay.low.rounded()))°")
-                                    .font(.system(size: 32, weight: .light, design: .rounded)).monospacedDigit()
-                                Text(WeatherSymbol.description(for: selectedDay.weatherCode)).foregroundStyle(.secondary)
+                                    .font(.system(size: 34, weight: .light, design: .rounded))
+                                    .monospacedDigit()
+                                Text(WeatherSymbol.description(for: selectedDay.weatherCode))
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
                             }
-                            Spacer()
-                            Label("\(selectedDay.precipitationProbability)%", systemImage: "drop.fill").foregroundStyle(.cyan)
+                            Spacer(minLength: 4)
+                            VStack(spacing: 4) {
+                                Image(systemName: "drop.fill").foregroundStyle(.cyan)
+                                Text("\(selectedDay.precipitationProbability)%")
+                                    .font(.title3.weight(.semibold))
+                                Text("Rain")
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
                         }
-                    }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
-                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26))
-                    Text("10-day outlook").font(.headline).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
-                    ForEach(weather.daily) { day in
-                        Button { withAnimation(.snappy) { selectedDayID = day.id } } label: {
-                            HStack(spacing: 14) {
-                                Text(day.dayLabel == "Today" ? "Today" : String(day.dayLabel.prefix(3))).frame(width: 58, alignment: .leading)
-                                Image(systemName: WeatherSymbol.symbol(for: day.weatherCode)).symbolRenderingMode(.multicolor).frame(width: 28)
-                                Label("\(day.precipitationProbability)%", systemImage: "drop.fill").font(.caption).foregroundStyle(.cyan).frame(width: 55)
-                                Spacer()
-                                Text("\(Int(day.high.rounded()))°").fontWeight(.semibold).monospacedDigit()
-                                Text("\(Int(day.low.rounded()))°").foregroundStyle(.secondary).monospacedDigit()
-                            }
-                            .padding(14).background(selectedDayID == day.id ? Color.cyan.opacity(0.14) : Color.clear, in: RoundedRectangle(cornerRadius: 18))
-                            .contentShape(Rectangle())
-                        }.buttonStyle(.plain)
+                        HStack {
+                            Label("High", systemImage: "thermometer.high")
+                            Spacer()
+                            Text("\(Int(selectedDay.high.rounded()))\(temperatureUnit.symbol)")
+                                .fontWeight(.semibold)
+                            Spacer().frame(width: 18)
+                            Label("Low", systemImage: "thermometer.low")
+                            Spacer()
+                            Text("\(Int(selectedDay.low.rounded()))\(temperatureUnit.symbol)")
+                                .fontWeight(.semibold)
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     }
+                    .padding(20)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                    .contentTransition(.numericText())
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("10-day outlook")
+                            .font(.title3.weight(.semibold))
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 9) {
+                                ForEach(weather.daily) { day in
+                                    Button {
+                                        withAnimation(.snappy(duration: 0.25)) { selectedDayID = day.id }
+                                    } label: {
+                                        VStack(spacing: 9) {
+                                            Text(day.dayLabel == "Today" ? "Today" : day.date.shortWeekday)
+                                                .font(.caption.weight(.semibold))
+                                            Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
+                                                .symbolRenderingMode(.multicolor)
+                                                .font(.title2)
+                                                .frame(height: 30)
+                                            Text("\(Int(day.high.rounded()))°")
+                                                .font(.subheadline.weight(.semibold))
+                                            Text("\(Int(day.low.rounded()))°")
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                            Label("\(day.precipitationProbability)%", systemImage: "drop.fill")
+                                                .font(.caption2)
+                                                .foregroundStyle(.cyan)
+                                        }
+                                        .frame(width: 76)
+                                        .padding(.vertical, 12)
+                                        .background(selectedDayID == day.id ? Color.cyan.opacity(0.16) : Color.clear,
+                                                    in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                        .overlay {
+                                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                                .strokeBorder(selectedDayID == day.id ? Color.cyan.opacity(0.45) : Color.primary.opacity(0.06), lineWidth: 1)
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("\(day.dayLabel), high \(Int(day.high)) degrees, low \(Int(day.low)) degrees")
+                                }
+                            }
+                        }
+                    }
+                    .padding(18)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+
+                    VStack(alignment: .leading, spacing: 14) {
+                        HStack {
+                            Text("Hourly forecast")
+                                .font(.title3.weight(.semibold))
+                            Spacer()
+                            Text(selectedHours.isEmpty ? "Daily summary" : "\(selectedHours.count) hours")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        if selectedHours.isEmpty {
+                            ContentUnavailableView("Hourly detail unavailable", systemImage: "clock",
+                                description: Text("Hourly predictions are not available for this day."))
+                                .frame(minHeight: 130)
+                        } else {
+                            Chart(selectedHours) { hour in
+                                AreaMark(x: .value("Hour", hour.hourLabel), y: .value("Temperature", hour.temperature))
+                                    .foregroundStyle(.orange.opacity(0.14))
+                                    .interpolationMethod(.catmullRom)
+                                LineMark(x: .value("Hour", hour.hourLabel), y: .value("Temperature", hour.temperature))
+                                    .foregroundStyle(.orange)
+                                    .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round))
+                                    .interpolationMethod(.catmullRom)
+                                PointMark(x: .value("Hour", hour.hourLabel), y: .value("Temperature", hour.temperature))
+                                    .foregroundStyle(.orange)
+                            }
+                            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 6)) { _ in AxisValueLabel().font(.caption2) } }
+                            .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) }
+                            .frame(height: 170)
+
+                            Chart(selectedHours) { hour in
+                                BarMark(x: .value("Hour", hour.hourLabel), y: .value("Rain chance", hour.precipitationProbability))
+                                    .foregroundStyle(.cyan)
+                                    .cornerRadius(4)
+                            }
+                            .chartYScale(domain: 0...100)
+                            .chartYAxis { AxisMarks(position: .leading, values: [0, 50, 100]) }
+                            .chartXAxis(.hidden)
+                            .frame(height: 110)
+                        }
+                    }
+                    .padding(18)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Daily forecast")
+                            .font(.title3.weight(.semibold))
+                        ForEach(weather.daily) { day in
+                            Button {
+                                withAnimation(.snappy(duration: 0.25)) { selectedDayID = day.id }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(day.dayLabel)
+                                            .font(.subheadline.weight(.semibold))
+                                        Text(day.date.formattedForecastDate)
+                                            .font(.caption2).foregroundStyle(.secondary)
+                                    }
+                                    .frame(width: 84, alignment: .leading)
+                                    Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
+                                        .symbolRenderingMode(.multicolor)
+                                        .frame(width: 28)
+                                    Text("\(day.precipitationProbability)%")
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(.cyan)
+                                        .frame(width: 42, alignment: .leading)
+                                    GeometryReader { proxy in
+                                        let span = max(temperatureRange.upperBound - temperatureRange.lowerBound, 1)
+                                        let start = (day.low - temperatureRange.lowerBound) / span
+                                        let width = (day.high - day.low) / span
+                                        ZStack(alignment: .leading) {
+                                            Capsule().fill(.quaternary)
+                                            Capsule()
+                                                .fill(LinearGradient(colors: [.cyan, .orange], startPoint: .leading, endPoint: .trailing))
+                                                .frame(width: max(5, proxy.size.width * width))
+                                                .offset(x: proxy.size.width * start)
+                                        }
+                                    }
+                                    .frame(height: 6)
+                                    Text("\(Int(day.high.rounded()))°")
+                                        .font(.subheadline.weight(.semibold)).monospacedDigit()
+                                    Text("\(Int(day.low.rounded()))°")
+                                        .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                                }
+                                .padding(.vertical, 9)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            if day.id != weather.daily.last?.id { Divider().opacity(0.4) }
+                        }
+                    }
+                    .padding(18)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
                 }
-            }.padding(18)
+            }
+            .padding(18)
+            .frame(maxWidth: 900)
+            .frame(maxWidth: .infinity)
         }
-        .navigationTitle("10-day forecast").navigationBarTitleDisplayMode(.inline)
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle("10-day forecast")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private extension String {
+    var shortWeekday: String {
+        guard let date = WeatherDateFormatting.day.date(from: self) else { return self }
+        return date.formatted(.dateTime.weekday(.abbreviated))
+    }
+    var formattedForecastDate: String {
+        guard let date = WeatherDateFormatting.day.date(from: self) else { return self }
+        return date.formatted(date: .complete, time: .omitted)
     }
 }
 
