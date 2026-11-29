@@ -9,6 +9,7 @@ struct ContentView: View {
     @State private var showingSearch = false
     @State private var selectedSection: AtmosSection? = .weather
     @State private var errorMessage: String?
+    @State private var lastUpdatedAt: Date?
     @AppStorage("savedWeatherPlaces") private var savedPlacesJSON = "[]"
     @AppStorage("temperatureUnit") private var temperatureRaw = TemperatureUnit.fahrenheit.rawValue
     @AppStorage("windUnit") private var windRaw = WindUnit.mph.rawValue
@@ -169,11 +170,11 @@ struct ContentView: View {
                     ScrollView(showsIndicators: false) {
                         LazyVStack(spacing: 20) {
                             hero(weather)
+                            weatherBrief(weather)
                             if wide {
                                 HStack(alignment: .top, spacing: 18) {
                                     LazyVStack(spacing: 18) {
                                         hourlyCard(weather)
-                                        dailyConditions(weather, columns: 2)
                                         detailsGrid(weather, columns: 2)
                                     }
                                     LazyVStack(spacing: 18) {
@@ -183,7 +184,6 @@ struct ContentView: View {
                             } else {
                                 hourlyCard(weather)
                                 forecastCard(weather)
-                                dailyConditions(weather, columns: 2)
                                 detailsGrid(weather, columns: 2)
                             }
                             attribution
@@ -233,6 +233,9 @@ struct ContentView: View {
                     Text(Date.now.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.76))
+                    Text(lastUpdatedAt.map { "Updated \($0.formatted(date: .omitted, time: .shortened))" } ?? "Updating forecast…")
+                        .font(.caption2)
+                        .foregroundStyle(.white.opacity(0.68))
                 }
                 Spacer()
                 Button {
@@ -282,6 +285,31 @@ struct ContentView: View {
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
+    }
+
+    private func weatherBrief(_ weather: WeatherSnapshot) -> some View {
+        let nearTerm = Array(weather.hourly.prefix(6))
+        let wettestHour = nearTerm.max(by: { $0.precipitationProbability < $1.precipitationProbability })
+        let message: String
+        if let wettestHour, wettestHour.precipitationProbability >= 40 {
+            message = "There is a \(wettestHour.precipitationProbability)% chance of precipitation around \(wettestHour.hourLabel)."
+        } else if WeatherSymbol.description(for: weather.current.weatherCode) == "Clear" || WeatherSymbol.description(for: weather.current.weatherCode) == "Mostly clear" {
+            message = "A mostly clear stretch is expected over the next few hours."
+        } else {
+            message = "Conditions are expected to stay \(WeatherSymbol.description(for: weather.current.weatherCode).lowercased()) over the next few hours."
+        }
+
+        return VStack(alignment: .leading, spacing: 8) {
+            Label("Weather Brief", systemImage: "sparkles")
+                .font(.subheadline.weight(.semibold))
+            Text(message)
+                .font(.subheadline)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     private func hourlyCard(_ weather: WeatherSnapshot) -> some View {
@@ -347,41 +375,6 @@ struct ContentView: View {
         .contentCard()
     }
 
-    private func dailyConditions(_ weather: WeatherSnapshot, columns: Int) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            sectionHeading("Daily conditions", symbol: "sun.horizon")
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: columns), spacing: 12) {
-                metricCard("Wind", value: "\(Int(weather.current.windSpeed.rounded())) \(windUnit == .mph ? "mph" : "km/h")", detail: "Current wind", symbol: "wind")
-                metricCard("Humidity", value: "\(weather.current.humidity)%", detail: "Relative humidity", symbol: "humidity.fill")
-                metricCard("UV index", value: String(format: "%.1f", weather.current.uvIndex), detail: uvDescription(weather.current.uvIndex), symbol: "sun.max.fill")
-                metricCard("Sunrise", value: clockLabel(weather.current.sunrise), detail: "Local time", symbol: "sunrise.fill")
-                metricCard("Sunset", value: clockLabel(weather.current.sunset), detail: "Local time", symbol: "sunset.fill")
-                metricCard("Precipitation", value: precipitationLabel(weather.current.precipitation), detail: "Current amount", symbol: "drop.fill")
-            }
-        }
-        .contentCard()
-    }
-
-    private func metricCard(_ title: String, value: String, detail: String, symbol: String) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Label(title, systemImage: symbol)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.system(.title2, design: .rounded, weight: .semibold))
-                .minimumScaleFactor(0.75)
-                .lineLimit(1)
-            Text(detail).font(.caption).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
-        .padding(14)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(.white.opacity(0.16), lineWidth: 0.8)
-        }
-    }
-
     private func detailsGrid(_ weather: WeatherSnapshot, columns: Int) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             sectionHeading("Weather details", symbol: "square.grid.2x2")
@@ -419,7 +412,7 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity, minHeight: 100, alignment: .leading)
         .padding(14)
-        .background(.quaternary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     private var settingsView: some View {
@@ -478,6 +471,7 @@ struct ContentView: View {
                 temperatureUnit: temperatureUnit, windUnit: windUnit, precipitationUnit: precipitationUnit
             )
             withAnimation(.smooth(duration: 0.35)) { weather = snapshot }
+            lastUpdatedAt = .now
             WidgetWeatherCache.save(snapshot)
             WidgetCenter.shared.reloadAllTimelines()
         } catch { errorMessage = error.localizedDescription }
