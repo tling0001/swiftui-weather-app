@@ -23,6 +23,7 @@ struct ContentView: View {
     @AppStorage("weatherDetailsOrder") private var weatherDetailsOrderJSON = "[]"
     @State private var errorMessage: String?
     @State private var suppressWeatherBrief = false
+    @AppStorage("alertsDebugVisible") private var alertsDebugVisible = false
     @State private var showingRadarDetails = false
     @AppStorage("lastForecastUpdatedAt") private var lastUpdatedTimestamp = 0.0
     private var lastUpdatedAt: Date? { lastUpdatedTimestamp > 0 ? Date(timeIntervalSince1970: lastUpdatedTimestamp) : nil }
@@ -261,7 +262,7 @@ struct ContentView: View {
                     ScrollView(showsIndicators: false) {
                         LazyVStack(spacing: 20) {
                             hero(weather)
-                            AlertsListView(weather: weather) { hasPriorityAlert in
+                            AlertsListView(weather: weather, debugVisible: alertsDebugVisible) { hasPriorityAlert in
                                 withAnimation(.snappy(duration: 0.25)) {
                                     suppressWeatherBrief = hasPriorityAlert
                                 }
@@ -770,6 +771,11 @@ struct ContentView: View {
                     ForEach(PrecipitationUnit.allCases) { unit in Text(unit.title).tag(unit.rawValue) }
                 }
                 .pickerStyle(.inline)
+            }
+            Section("Advanced") {
+                Toggle("Show alert status when no alerts", isOn: $alertsDebugVisible)
+                Text("Displays the no-alert placeholder for troubleshooting. Normally the alert section stays hidden when no alerts are active.")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             Section("About Atmos") {
                 LabeledContent("Weather data", value: "Open-Meteo")
@@ -1347,6 +1353,7 @@ private struct SavedCityRow: View {
 
 private struct AlertsListView: View {
     let weather: WeatherSnapshot
+    var debugVisible: Bool = false
     var onPriorityAlertChange: (Bool) -> Void = { _ in }
     @State private var alerts: [WeatherAlert] = []
     @State private var isLoading = false
@@ -1387,7 +1394,7 @@ private struct AlertsListView: View {
                 }
                 .padding(14)
                 .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            } else if alerts.isEmpty {
+            } else if alerts.isEmpty && debugVisible {
                 HStack(spacing: 10) {
                     Image(systemName: "checkmark.shield")
                         .foregroundStyle(.secondary)
