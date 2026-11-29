@@ -1,4 +1,4 @@
-name: Build iOS
+name: iOS and iPadOS Build
 
 on:
   push:
@@ -15,21 +15,43 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-26
+    name: Xcode 27 · iOS 27 SDK · ${{ matrix.device }}
+    runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        device:
+          - "iPhone 18 Pro"
+          - "iPad Pro 11-inch (M5)"
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-      - name: Select Xcode 26
+      - uses: actions/checkout@v4
+      - name: Select Xcode 27.2 and verify SDKs
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.0.app/Contents/Developer
+          sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
           xcodebuild -version
-      - name: Build iOS Simulator
+          xcodebuild -showsdks
+          xcrun --sdk iphonesimulator --show-sdk-version
+          test "$(xcrun --sdk iphonesimulator --show-sdk-version | cut -d. -f1)" = "27"
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate native Xcode project
+        run: xcodegen generate
+      - name: Build app and widget for iOS 27.2
         run: |
           xcodebuild \
             -project Atmos.xcodeproj \
             -scheme Atmos \
-            -sdk iphonesimulator \
-            -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' \
+            -sdk iphonesimulator27.2 \
+            -configuration Release \
+            -destination 'platform=iOS Simulator,name=${{ matrix.device }},OS=27.2' \
+            -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             build
+      - name: Upload simulator products
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Atmos-iOS-27-${{ matrix.device }}
+          path: build/DerivedData/Build/Products/Release-iphonesimulator/
+          if-no-files-found: ignore
+          retention-days: 7
