@@ -31,23 +31,38 @@ struct ContentView: View {
                     Label("Current weather", systemImage: "cloud.sun.fill")
                         .tag(AtmosSection.weather)
                 }
-                Section("Places") {
+                Section {
                     if savedPlaces.isEmpty {
-                        Label("No saved places", systemImage: "star")
-                            .foregroundStyle(.secondary)
+                        ContentUnavailableView("No saved places", systemImage: "mappin.and.ellipse", description: Text("Add cities to keep their forecasts close by."))
+                            .listRowBackground(Color.clear)
                     } else {
                         ForEach(savedPlaces) { place in
-                            Label {
-                                VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 12) {
+                                Image(systemName: sidebarSymbol(for: place))
+                                    .symbolRenderingMode(.multicolor)
+                                    .font(.title3)
+                                    .frame(width: 30, height: 34)
+                                VStack(alignment: .leading, spacing: 3) {
                                     Text(place.name)
-                                    if !place.country.isEmpty {
-                                        Text(place.country).font(.caption).foregroundStyle(.secondary)
-                                    }
+                                        .font(.subheadline.weight(.semibold))
+                                        .lineLimit(1)
+                                    Text(place.id == currentPlaceID ? "Current location" : (place.country.isEmpty ? "Saved place" : place.country))
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
                                 }
-                            } icon: {
-                                Image(systemName: "mappin.and.ellipse")
-                                    .symbolRenderingMode(.hierarchical)
+                                Spacer(minLength: 4)
+                                if place.id == currentPlaceID, let weather {
+                                    Text("\(Int(weather.current.temperature.rounded()))\(temperatureUnit.symbol)")
+                                        .font(.title3.weight(.medium).rounded())
+                                        .monospacedDigit()
+                                } else {
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(.tertiary)
+                                }
                             }
+                            .padding(.vertical, 5)
                             .tag(AtmosSection.place(place.id))
                             .contextMenu {
                                 Button(role: .destructive) { remove(place) } label: {
@@ -55,6 +70,19 @@ struct ContentView: View {
                                 }
                             }
                         }
+                    }
+                } header: {
+                    HStack {
+                        Text("YOUR PLACES")
+                            .font(.caption.weight(.semibold))
+                            .tracking(1.1)
+                        Spacer()
+                        Button { showingSearch = true } label: {
+                            Image(systemName: "plus.circle.fill")
+                                .font(.title3)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Add a place")
                     }
                 }
                 Section("Preferences") {
@@ -260,18 +288,41 @@ struct ContentView: View {
     }
 
     private func forecastCard(_ weather: WeatherSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            sectionHeading("7-day forecast", symbol: "calendar")
-            ForEach(weather.daily) { day in
-                HStack(spacing: 10) {
-                    Text(day.dayLabel).font(.subheadline.weight(.medium)).frame(width: 76, alignment: .leading)
-                    Image(systemName: WeatherSymbol.symbol(for: day.weatherCode)).symbolRenderingMode(.multicolor).frame(width: 28)
-                    Text("\(day.precipitationProbability)%").font(.caption).foregroundStyle(.cyan).frame(width: 34)
-                    Text("\(Int(day.low.rounded()))°").foregroundStyle(.secondary).frame(width: 32, alignment: .trailing)
-                    Spacer(minLength: 4)
-                    Text("\(Int(day.high.rounded()))°").fontWeight(.semibold).frame(width: 32, alignment: .trailing)
+        VStack(alignment: .leading, spacing: 16) {
+            sectionHeading("10-day forecast", symbol: "calendar")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(Array(weather.daily.prefix(10))) { day in
+                        VStack(spacing: 12) {
+                            Text(day.dayLabel)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.75)
+                            Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
+                                .symbolRenderingMode(.multicolor)
+                                .font(.title2)
+                                .frame(height: 30)
+                            if day.precipitationProbability > 0 {
+                                Label("\(day.precipitationProbability)%", systemImage: "drop.fill")
+                                    .font(.caption2)
+                                    .foregroundStyle(.cyan)
+                                    .lineLimit(1)
+                            } else {
+                                Text("—").font(.caption2).foregroundStyle(.tertiary)
+                            }
+                            Text("\(Int(day.high.rounded()))°")
+                                .font(.subheadline.weight(.semibold))
+                                .monospacedDigit()
+                            Text("\(Int(day.low.rounded()))°")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                        }
+                        .frame(width: 66)
+                        .padding(.vertical, 10)
+                    }
                 }
-                if day.id != weather.daily.last?.id { Divider() }
             }
         }
         .contentCard()
@@ -415,6 +466,14 @@ struct ContentView: View {
 
     private func reload(_ snapshot: WeatherSnapshot) async {
         await loadWeather(latitude: snapshot.latitude, longitude: snapshot.longitude, name: snapshot.name, country: snapshot.country)
+    }
+
+    private var currentPlaceID: String? {
+        savedPlaces.first(where: { abs($0.latitude - (weather?.latitude ?? .infinity)) < 0.0001 && abs($0.longitude - (weather?.longitude ?? .infinity)) < 0.0001 })?.id
+    }
+    private func sidebarSymbol(for place: SavedWeatherPlace) -> String {
+        guard let weather, place.id == currentPlaceID else { return "cloud.sun.fill" }
+        return WeatherSymbol.symbol(for: weather.current.weatherCode, isDay: weather.current.isDay)
     }
 
     private func toggleSaved(_ snapshot: WeatherSnapshot) {
