@@ -642,6 +642,83 @@ struct ContentView: View {
 }
 
 
+private struct WeatherDetailSheet: View {
+    let title: String
+    let weather: WeatherSnapshot
+    let windUnit: WindUnit
+    let precipitationUnit: PrecipitationUnit
+    @Environment(\.dismiss) private var dismiss
+
+    private var value: String {
+        switch title {
+        case "UV INDEX": String(format: "%.1f", weather.current.uvIndex)
+        case "WIND": "\(Int(weather.current.windSpeed.rounded())) \(windUnit == .mph ? "mph" : "km/h")"
+        case "HUMIDITY": "\(weather.current.humidity)%"
+        case "PRECIPITATION": precipitationUnit == .inch ? String(format: "%.2f in", weather.current.precipitation) : String(format: "%.1f mm", weather.current.precipitation)
+        case "SUNRISE": formatTime(weather.current.sunrise)
+        default: formatTime(weather.current.sunset)
+        }
+    }
+
+    private var symbol: String {
+        switch title {
+        case "UV INDEX": "sun.max"
+        case "WIND": "wind"
+        case "HUMIDITY": "humidity"
+        case "PRECIPITATION": "drop"
+        case "SUNRISE": "sunrise"
+        default: "sunset"
+        }
+    }
+
+    private var explanation: String {
+        switch title {
+        case "UV INDEX": "The ultraviolet index estimates the strength of the sun's UV radiation. Lower values mean less risk; use sun protection as the index rises."
+        case "WIND": "Wind speed is the sustained wind reported for your location. Gusts may be stronger than this value."
+        case "HUMIDITY": "Relative humidity describes how much moisture is in the air compared with the maximum it can hold at the current temperature."
+        case "PRECIPITATION": "This is the current precipitation amount reported by the weather provider."
+        case "SUNRISE": "The local time when the sun rises above the horizon at this location."
+        default: "The local time when the sun sets below the horizon at this location."
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 18) {
+                Image(systemName: symbol)
+                    .font(.system(size: 42, weight: .regular))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(.tint)
+                Text(value)
+                    .font(.system(size: 48, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                Text(explanation)
+                    .font(.body)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+            }
+            .padding(24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .navigationTitle(title.capitalized)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(.regularMaterial)
+    }
+
+    private func formatTime(_ value: String) -> String {
+        guard let date = WeatherDateFormatting.hour.date(from: value) else { return "—" }
+        return date.formatted(date: .omitted, time: .shortened)
+    }
+}
+
 private enum AtmosSection: Hashable {
     case weather
     case place(String)
