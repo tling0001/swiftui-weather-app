@@ -616,8 +616,10 @@ struct ContentView: View {
         }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .background(colorScheme == .dark ? Color.black : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 27, style: .continuous))
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -765,8 +767,8 @@ struct ContentView: View {
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, minHeight: 168, maxHeight: 168, alignment: .leading)
-                .background(.regularMaterial, in: tileShape)
-                .overlay { tileShape.fill(palette.tint.opacity(colorScheme == .dark ? 0.16 : 0.10)) }
+                .background(colorScheme == .dark ? Color.black : Color(uiColor: .secondarySystemGroupedBackground), in: tileShape)
+                .overlay { tileShape.fill(palette.tint.opacity(colorScheme == .dark ? 0.08 : 0.10)) }
                 .glassEffect(.regular.interactive(), in: tileShape)
                 .overlay { tileShape.strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045), lineWidth: 0.8) }
                 .contentShape(tileShape)
