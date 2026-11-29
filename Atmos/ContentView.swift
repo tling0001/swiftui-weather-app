@@ -76,7 +76,7 @@ struct ContentView: View {
                     .font(.headline)
                     .padding(.horizontal, 24)
                     .padding(.vertical, 15)
-                    .background(.regularMaterial, in: Capsule())
+                    .glassEffect(.regular, in: Capsule())
             }
             .tint(.white)
         }
@@ -310,7 +310,7 @@ struct ContentView: View {
     }
 
     private func clockLabel(_ value: String) -> String {
-        guard let date = ISO8601DateFormatter.local.date(from: value) else { return "—" }
+        guard let date = WeatherDateFormatting.hour.date(from: value) else { return "—" }
         return date.formatted(date: .omitted, time: .shortened)
     }
 
