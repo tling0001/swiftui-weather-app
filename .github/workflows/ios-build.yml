@@ -39,10 +39,12 @@ jobs:
       - name: Prepare app icon asset
         run: |
           set -euo pipefail
-          ICON="Assets.xcassets/AppIcon.appiconset/AtmosAppIcon.jpg"
-          test -f "$ICON"
-          # The committed source image is 512px; app icon catalogs require 1024px.
-          sips -z 1024 1024 "$ICON" >/dev/null
+          SOURCE="Assets.xcassets/AppIcon.appiconset/AtmosAppIcon.jpg"
+          ICON="Assets.xcassets/AppIcon.appiconset/AtmosAppIcon.png"
+          test -f "$SOURCE"
+          # Produce the exact opaque 1024px PNG required by the iOS app icon catalog.
+          sips -s format png -z 1024 1024 "$SOURCE" --out "$ICON" >/dev/null
+          file "$ICON"
           sips -g pixelWidth -g pixelHeight "$ICON"
 
       - name: Generate native Xcode project
