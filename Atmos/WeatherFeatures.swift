@@ -3,7 +3,7 @@ import MapKit
 import SwiftUI
 
 struct WeatherConditionSymbolStyle: ViewModifier {
-    @Environment(\\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) private var colorScheme
     let weatherCode: Int
 
     private var cloudColor: Color {
