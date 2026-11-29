@@ -34,16 +34,16 @@ jobs:
           test "$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1)" = "27"
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: brew install xcodegen librsvg
 
       - name: Prepare app icon asset
         run: |
           set -euo pipefail
-          SOURCE="Assets.xcassets/AppIcon.appiconset/AtmosAppIcon.jpg"
+          SOURCE=".github/assets/AtmosAppIcon.svg"
           ICON="Assets.xcassets/AppIcon.appiconset/AtmosAppIcon.png"
           test -f "$SOURCE"
-          # Produce the exact opaque 1024px PNG required by the iOS app icon catalog.
-          sips -s format png -z 1024 1024 "$SOURCE" --out "$ICON" >/dev/null
+          # Render the complete vector artwork at the exact iOS app-icon dimensions.
+          rsvg-convert --width 1024 --height 1024 "$SOURCE" --output "$ICON"
           file "$ICON"
           sips -g pixelWidth -g pixelHeight "$ICON"
 
