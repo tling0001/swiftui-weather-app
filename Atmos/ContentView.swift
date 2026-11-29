@@ -709,7 +709,6 @@ struct ContentView: View {
             }
             .buttonStyle(.plain)
             .accessibilityHint("Opens the detailed \(title.lowercased()) forecast")
-        }
     }
 
     private var settingsView: some View {
