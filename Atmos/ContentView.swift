@@ -273,19 +273,16 @@ struct ContentView: View {
             } else {
                 List {
                     ForEach(savedPlaces) { place in
-                        Button {
-                            Task { await loadWeather(latitude: place.latitude, longitude: place.longitude, name: place.name, country: place.country); selectedTab = 0 }
-                        } label: {
-                            HStack(spacing: 12) {
-                                Image(systemName: "mappin.and.ellipse").font(.title2).foregroundStyle(.secondary)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(place.name).font(.headline).foregroundStyle(.primary)
-                                    Text(place.country).font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                        SavedCityRow(
+                            place: place,
+                            temperatureUnit: temperatureUnit,
+                            windUnit: windUnit,
+                            precipitationUnit: precipitationUnit
+                        ) {
+                            Task {
+                                await loadWeather(latitude: place.latitude, longitude: place.longitude, name: place.name, country: place.country)
+                                selectedTab = 0
                             }
-                            .padding(.vertical, 5)
                         }
                         .swipeActions {
                             Button(role: .destructive) { remove(place) } label: { Label("Remove", systemImage: "trash") }
@@ -418,6 +415,70 @@ struct ContentView: View {
     private func clockLabel(_ value: String) -> String {
         guard let date = WeatherDateFormatting.hour.date(from: value) else { return "—" }
         return date.formatted(date: .omitted, time: .shortened)
+    }
+}
+
+
+private struct SavedCityRow: View {
+    let place: SavedWeatherPlace
+    let temperatureUnit: TemperatureUnit
+    let windUnit: WindUnit
+    let precipitationUnit: PrecipitationUnit
+    let onSelect: () -> Void
+    @State private var snapshot: WeatherSnapshot?
+    @State private var failed = false
+    private let service = WeatherService()
+
+    var body: some View {
+        Button(action: onSelect) {
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(place.name).font(.headline).foregroundStyle(.primary)
+                    Text(place.country.isEmpty ? "Saved location" : place.country)
+                        .font(.caption).foregroundStyle(.secondary)
+                    if let snapshot {
+                        Text(WeatherSymbol.description(for: snapshot.current.weatherCode))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 8)
+                if let snapshot {
+                    Image(systemName: WeatherSymbol.symbol(for: snapshot.current.weatherCode, isDay: snapshot.current.isDay))
+                        .symbolRenderingMode(.multicolor)
+                        .font(.title2)
+                    VStack(alignment: .trailing, spacing: 3) {
+                        Text("\(Int(snapshot.current.temperature.rounded()))\(temperatureUnit.symbol)")
+                            .font(.title2.weight(.medium)).foregroundStyle(.primary)
+                        Text("H: \(Int(snapshot.current.high.rounded()))°  L: \(Int(snapshot.current.low.rounded()))°")
+                            .font(.caption2).foregroundStyle(.secondary)
+                    }
+                } else if failed {
+                    Image(systemName: "wifi.slash").foregroundStyle(.tertiary)
+                } else {
+                    ProgressView().controlSize(.small)
+                }
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .padding(.vertical, 7)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .task(id: place.id) {
+            do {
+                snapshot = try await service.forecast(
+                    latitude: place.latitude,
+                    longitude: place.longitude,
+                    placeName: place.name,
+                    country: place.country,
+                    temperatureUnit: temperatureUnit,
+                    windUnit: windUnit,
+                    precipitationUnit: precipitationUnit
+                )
+                failed = false
+            } catch {
+                failed = true
+            }
+        }
     }
 }
 
