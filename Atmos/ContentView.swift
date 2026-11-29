@@ -330,10 +330,10 @@ struct ContentView: View {
                         .lineLimit(1)
                     Text(Date.now.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
                         .font(.subheadline)
-                        .foregroundStyle(weather.current.isDay ? Color.secondary : Color.white.opacity(0.76))
+                        .foregroundStyle(weather.current.isDay ? Color.primary.opacity(0.78) : Color.white.opacity(0.88))
                     Text(lastUpdatedAt.map { "Updated \($0.formatted(date: .omitted, time: .shortened))" } ?? "Updating forecast…")
                         .font(.caption2)
-                        .foregroundStyle(weather.current.isDay ? Color.secondary : Color.white.opacity(0.68))
+                        .foregroundStyle(weather.current.isDay ? Color.primary.opacity(0.78) : Color.white.opacity(0.84))
                 }
                 Spacer()
                 Button {
@@ -373,7 +373,7 @@ struct ContentView: View {
                 Text("L: \(Int(weather.current.low.rounded()))°")
             }
             .font(.subheadline)
-            .foregroundStyle(weather.current.isDay ? Color.secondary : Color.white.opacity(0.82))
+            .foregroundStyle(weather.current.isDay ? Color.primary.opacity(0.78) : Color.white.opacity(0.90))
             .lineLimit(1)
             .minimumScaleFactor(0.8)
         }
