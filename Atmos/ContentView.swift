@@ -467,27 +467,6 @@ struct ContentView: View {
     }
 
     private var defaultWeatherDetailOrder: [String] {
-        ["UV INDEX", "WIND", "HUMIDITY", "PRECIPITATION", "SUNRISE", "SUNSET"]
-    }
-
-    private var weatherDetailOrder: [String] {
-        let saved = (try? JSONDecoder().decode([String].self, from: Data(weatherDetailsOrderJSON.utf8))) ?? []
-        let valid = saved.filter { defaultWeatherDetailOrder.contains($0) }
-        return valid.count == defaultWeatherDetailOrder.count ? valid : defaultWeatherDetailOrder
-    }
-
-    private func moveWeatherDetail(_ source: String, before destination: String) {
-        guard source != destination else { return }
-        var order = weatherDetailOrder
-        guard let from = order.firstIndex(of: source), let to = order.firstIndex(of: destination) else { return }
-        let item = order.remove(at: from)
-        order.insert(item, at: to)
-        if let data = try? JSONEncoder().encode(order), let value = String(data: data, encoding: .utf8) {
-            weatherDetailsOrderJSON = value
-        }
-    }
-
-    private var defaultWeatherDetailOrder: [String] {
         ["PRECIPITATION", "WIND", "SUNRISE", "UV INDEX", "HUMIDITY", "SUNSET"]
     }
 
