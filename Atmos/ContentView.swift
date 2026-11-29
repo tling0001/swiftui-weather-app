@@ -596,6 +596,7 @@ struct ContentView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 10) {
                 ForEach(weatherDetailOrder, id: \.self) { title in
                     weatherDetailTile(title, weather: weather)
+                        .opacity(draggedWeatherDetail == title ? 0 : 1)
                         .onDrag {
                             withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) {
                                 draggedWeatherDetail = title
@@ -1113,48 +1114,34 @@ private struct WeatherDetailReorderDelegate: DropDelegate {
     let item: String
     @Binding var order: [String]
     @Binding var draggedItem: String?
-
     func dropEntered(info: DropInfo) {
         guard let draggedItem, draggedItem != item,
-              let from = order.firstIndex(of: draggedItem) else { return }
-        withAnimation(.interactiveSpring(response: 0.32, dampingFraction: 0.76)) {
+              let from = order.firstIndex(of: draggedItem),
+              let target = order.firstIndex(of: item) else { return }
+        withAnimation(.interactiveSpring(response: 0.30, dampingFraction: 0.80)) {
             let moving = order.remove(at: from)
-            let destination = order.firstIndex(of: item) ?? order.endIndex
-            order.insert(moving, at: destination)
+            order.insert(moving, at: min(target, order.count))
         }
     }
-
     func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
-
-    func performDrop(info: DropInfo) -> Bool {
-        withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) {
-            draggedItem = nil
-        }
-        return true
-    }
+    func performDrop(info: DropInfo) -> Bool { draggedItem = nil; return true }
 }
 
 private struct SavedPlaceReorderDelegate: DropDelegate {
     let itemID: String
     @Binding var places: [SavedWeatherPlace]
     @Binding var draggedPlaceID: String?
-
     func dropEntered(info: DropInfo) {
         guard let draggedPlaceID, draggedPlaceID != itemID,
-              let from = places.firstIndex(where: { $0.id == draggedPlaceID }) else { return }
-        withAnimation(.interactiveSpring(response: 0.32, dampingFraction: 0.76)) {
+              let from = places.firstIndex(where: { $0.id == draggedPlaceID }),
+              let target = places.firstIndex(where: { $0.id == itemID }) else { return }
+        withAnimation(.interactiveSpring(response: 0.30, dampingFraction: 0.80)) {
             let moving = places.remove(at: from)
-            let destination = places.firstIndex(where: { $0.id == itemID }) ?? places.endIndex
-            places.insert(moving, at: destination)
+            places.insert(moving, at: min(target, places.count))
         }
     }
-
     func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
-
-    func performDrop(info: DropInfo) -> Bool {
-        draggedPlaceID = nil
-        return true
-    }
+    func performDrop(info: DropInfo) -> Bool { draggedPlaceID = nil; return true }
 }
 
 private struct SavedPlaceDropPlaceholder: View {
