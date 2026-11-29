@@ -3,27 +3,28 @@ import MapKit
 import SwiftUI
 
 struct WeatherConditionSymbolStyle: ViewModifier {
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\\.colorScheme) private var colorScheme
     let weatherCode: Int
 
     private var cloudColor: Color {
         colorScheme == .light
-            ? Color(red: 0.36, green: 0.48, blue: 0.58)
-            : Color.white
-    }
-
-    private var accentColor: Color {
-        switch weatherCode {
-        case 51...67, 71...82, 85...86: return .cyan
-        case 95...99: return .yellow
-        default: return .yellow
-        }
+            ? Color(red: 0.70, green: 0.74, blue: 0.78)
+            : Color(red: 0.82, green: 0.85, blue: 0.89)
     }
 
     func body(content: Content) -> some View {
-        content
-            .symbolRenderingMode(.palette)
-            .foregroundStyle(accentColor, cloudColor)
+        switch weatherCode {
+        case 0, 1:
+            content
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(.yellow)
+        case 2, 51...67, 71...82, 85...86, 95...99:
+            content.symbolRenderingMode(.multicolor)
+        default:
+            content
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(cloudColor)
+        }
     }
 }
 
