@@ -16,7 +16,7 @@ struct AtmosWeatherProvider: TimelineProvider {
 }
 
 private struct WidgetWeatherSymbolStyle: ViewModifier {
-    @Environment(\\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) private var colorScheme
     let symbol: String
 
     private var cloudColor: Color {
