@@ -150,12 +150,45 @@ enum WidgetWeatherCache {
 }
 struct WeatherAlertsService {
     func activeAlerts(latitude: Double, longitude: Double) async throws -> [WeatherAlert] {
-        var request = URLRequest(url: URL(string: "https://api.weather.gov/alerts/active?point=\(latitude),\(longitude)")!)
-        request.setValue("AtmosWeather/1.0 (weather app)", forHTTPHeaderField: "User-Agent")
+        var components = URLComponents(string: "https://api.weather.gov/alerts/active")!
+        components.queryItems = [URLQueryItem(name: "point", value: "\(latitude),\(longitude)")]
+        guard let url = components.url else { throw URLError(.badURL) }
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        request.setValue("AtmosWeather/1.0 (https://github.com/tling0001/swiftui-weather-app)", forHTTPHeaderField: "User-Agent")
         request.setValue("application/geo+json", forHTTPHeaderField: "Accept")
+        request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { return [] }
-        return try JSONDecoder().decode(WeatherAlertResponse.self, from: data).features
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        guard http.statusCode == 200 else {
+            throw NSError(domain: "WeatherAlertsService", code: http.statusCode,
+                userInfo: [NSLocalizedDescriptionKey: "The National Weather Service returned HTTP \(http.statusCode)."])
+        }
+        let alerts = try JSONDecoder().decode(WeatherAlertResponse.self, from: data).features
+        return alerts.sorted {
+            let left = priority($0)
+            let right = priority($1)
+            if left != right { return left > right }
+            return ($0.effective ?? "") > ($1.effective ?? "")
+        }
+    }
+
+    private func priority(_ alert: WeatherAlert) -> Int {
+        let severity: Int
+        switch alert.severity?.lowercased() {
+        case "extreme": severity = 400
+        case "severe": severity = 300
+        case "moderate": severity = 200
+        case "minor": severity = 100
+        default: severity = 0
+        }
+        let urgency: Int
+        switch alert.urgency?.lowercased() {
+        case "immediate": urgency = 30
+        case "expected": urgency = 20
+        case "future": urgency = 10
+        default: urgency = 0
+        }
+        return severity + urgency
     }
 }
 struct RadarFrame: Identifiable, Sendable {
