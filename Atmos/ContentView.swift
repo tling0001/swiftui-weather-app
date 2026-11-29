@@ -7,7 +7,7 @@ struct ContentView: View {
     @State private var weather: WeatherSnapshot?
     @State private var isLoading = false
     @State private var showingSearch = false
-    @State private var selectedTab = 0
+    @State private var selectedSection: AtmosSection = .weather
     @State private var errorMessage: String?
     @AppStorage("savedWeatherPlaces") private var savedPlacesJSON = "[]"
     @AppStorage("temperatureUnit") private var temperatureRaw = TemperatureUnit.fahrenheit.rawValue
@@ -25,48 +25,88 @@ struct ContentView: View {
     }
 
     var body: some View {
-        TabView(selection: $selectedTab) {
+        NavigationSplitView {
+            List(selection: $selectedSection) {
+                Section("Forecast") {
+                    Label("Current weather", systemImage: "cloud.sun.fill")
+                        .tag(AtmosSection.weather)
+                }
+                Section("Places") {
+                    if savedPlaces.isEmpty {
+                        Label("No saved places", systemImage: "star")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(savedPlaces) { place in
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(place.name)
+                                    if !place.country.isEmpty {
+                                        Text(place.country).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                            } icon: {
+                                Image(systemName: "mappin.and.ellipse")
+                                    .symbolRenderingMode(.hierarchical)
+                            }
+                            .tag(AtmosSection.place(place.id))
+                            .contextMenu {
+                                Button(role: .destructive) { remove(place) } label: {
+                                    Label("Remove place", systemImage: "trash")
+                                }
+                            }
+                        }
+                    }
+                }
+                Section("Preferences") {
+                    Label("Settings", systemImage: "gearshape")
+                        .tag(AtmosSection.settings)
+                }
+            }
+            .listStyle(.sidebar)
+            .navigationTitle("Atmos")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showingSearch = true } label: {
+                        Image(systemName: "plus")
+                    }
+                    .accessibilityLabel("Add a place")
+                }
+            }
+        } detail: {
             NavigationStack {
-                dashboard
-                    .navigationTitle(weather?.name ?? "Atmos")
-                    .toolbarTitleDisplayMode(.large)
-                    .toolbar {
+                Group {
+                    if selectedSection == .settings {
+                        settingsView
+                    } else {
+                        dashboard
+                    }
+                }
+                .navigationTitle(selectedSection == .settings ? "Settings" : (weather?.name ?? "Weather"))
+                .navigationBarTitleDisplayMode(.large)
+                .toolbar {
+                    if selectedSection != .settings {
                         ToolbarItemGroup(placement: .topBarTrailing) {
                             Button { showingSearch = true } label: { Image(systemName: "magnifyingglass") }
-                                .accessibilityLabel("Search cities")
+                                .accessibilityLabel("Search places")
                             Button { locationManager.requestLocation() } label: { Image(systemName: "location.fill") }
                                 .accessibilityLabel("Use current location")
                         }
                     }
+                }
             }
-            .tabItem { Label("Weather", systemImage: "cloud.sun.fill") }
-            .tag(0)
-
-            NavigationStack {
-                placesView
-                    .navigationTitle("Places")
-                    .toolbarTitleDisplayMode(.large)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            Button { showingSearch = true } label: { Image(systemName: "plus") }
-                                .accessibilityLabel("Add a saved city")
-                        }
-                    }
-            }
-            .tabItem { Label("Places", systemImage: "list.bullet") }
-            .tag(1)
-
-            NavigationStack {
-                settingsView
-                    .navigationTitle("Settings")
-                    .toolbarTitleDisplayMode(.large)
-            }
-            .tabItem { Label("Settings", systemImage: "gearshape") }
-            .tag(2)
         }
+        .navigationSplitViewStyle(.balanced)
+        .navigationSplitViewColumnWidth(min: 225, ideal: 260, max: 320)
         .tint(.blue)
         .task {
             if weather == nil { await loadDefaultWeather() }
+        }
+        .onChange(of: selectedSection) { _, selection in
+            guard case let .place(id) = selection,
+                  let place = savedPlaces.first(where: { $0.id == id }) else { return }
+            Task {
+                await loadWeather(latitude: place.latitude, longitude: place.longitude, name: place.name, country: place.country)
+            }
         }
         .onChange(of: locationManager.coordinate?.latitude) { _, _ in
             guard let coordinate = locationManager.coordinate else { return }
@@ -74,9 +114,11 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showingSearch) {
             CitySearchSheet { place in
+                selectedSection = .weather
                 Task {
                     await loadWeather(latitude: place.latitude, longitude: place.longitude, name: place.name, country: place.country ?? "")
-                    selectedTab = 0
+                    let saved = SavedWeatherPlace(place)
+                    if !savedPlaces.contains(saved) { save(savedPlaces + [saved]) }
                 }
             }
             .presentationDetents([.medium, .large])
@@ -103,6 +145,7 @@ struct ContentView: View {
                                 HStack(alignment: .top, spacing: 18) {
                                     VStack(spacing: 18) {
                                         hourlyCard(weather)
+                                        dailyConditions(weather, columns: 2)
                                         detailsGrid(weather, columns: 2)
                                     }
                                     VStack(spacing: 18) {
@@ -112,6 +155,7 @@ struct ContentView: View {
                             } else {
                                 hourlyCard(weather)
                                 forecastCard(weather)
+                                dailyConditions(weather, columns: 2)
                                 detailsGrid(weather, columns: 2)
                             }
                             attribution
@@ -188,7 +232,8 @@ struct ContentView: View {
         .foregroundStyle(.white)
         .padding(22)
         .frame(maxWidth: .infinity)
-        .background(.ultraThinMaterial.opacity(0.38), in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .background(.ultraThinMaterial.opacity(0.20), in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(.white.opacity(0.22), lineWidth: 1) }
         .accessibilityElement(children: .contain)
     }
 
@@ -232,6 +277,41 @@ struct ContentView: View {
         .contentCard()
     }
 
+    private func dailyConditions(_ weather: WeatherSnapshot, columns: Int) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionHeading("Daily conditions", symbol: "sun.horizon")
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: columns), spacing: 12) {
+                metricCard("Wind", value: "\(Int(weather.current.windSpeed.rounded())) \(windUnit == .mph ? "mph" : "km/h")", detail: "Current wind", symbol: "wind")
+                metricCard("Humidity", value: "\(weather.current.humidity)%", detail: "Relative humidity", symbol: "humidity.fill")
+                metricCard("UV index", value: String(format: "%.1f", weather.current.uvIndex), detail: uvDescription(weather.current.uvIndex), symbol: "sun.max.fill")
+                metricCard("Sunrise", value: clockLabel(weather.current.sunrise), detail: "Local time", symbol: "sunrise.fill")
+                metricCard("Sunset", value: clockLabel(weather.current.sunset), detail: "Local time", symbol: "sunset.fill")
+                metricCard("Precipitation", value: precipitationLabel(weather.current.precipitation), detail: "Current amount", symbol: "drop.fill")
+            }
+        }
+        .contentCard()
+    }
+
+    private func metricCard(_ title: String, value: String, detail: String, symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Label(title, systemImage: symbol)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.system(.title2, design: .rounded, weight: .semibold))
+                .minimumScaleFactor(0.75)
+                .lineLimit(1)
+            Text(detail).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
+        .padding(14)
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .strokeBorder(.white.opacity(0.16), lineWidth: 0.8)
+        }
+    }
+
     private func detailsGrid(_ weather: WeatherSnapshot, columns: Int) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             sectionHeading("Weather details", symbol: "square.grid.2x2")
@@ -270,35 +350,6 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, minHeight: 100, alignment: .leading)
         .padding(14)
         .background(.quaternary, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-
-    private var placesView: some View {
-        Group {
-            if savedPlaces.isEmpty {
-                ContentUnavailableView("No saved places", systemImage: "star", description: Text("Save cities from the Weather tab to build your personal forecast list."))
-            } else {
-                List {
-                    ForEach(savedPlaces) { place in
-                        SavedCityRow(
-                            place: place,
-                            temperatureUnit: temperatureUnit,
-                            windUnit: windUnit,
-                            precipitationUnit: precipitationUnit
-                        ) {
-                            Task {
-                                await loadWeather(latitude: place.latitude, longitude: place.longitude, name: place.name, country: place.country)
-                                selectedTab = 0
-                            }
-                        }
-                        .swipeActions {
-                            Button(role: .destructive) { remove(place) } label: { Label("Remove", systemImage: "trash") }
-                        }
-                    }
-                }
-                .listStyle(.insetGrouped)
-            }
-        }
-        .background(Color(uiColor: .systemGroupedBackground))
     }
 
     private var settingsView: some View {
@@ -390,6 +441,12 @@ struct ContentView: View {
     }
 }
 
+
+private enum AtmosSection: Hashable {
+    case weather
+    case place(String)
+    case settings
+}
 
 private struct SavedCityRow: View {
     let place: SavedWeatherPlace
@@ -595,6 +652,6 @@ private struct WeatherBackdrop: View {
 private extension View {
     func contentCard() -> some View {
         self.padding(18).frame(maxWidth: .infinity, alignment: .leading)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 }
