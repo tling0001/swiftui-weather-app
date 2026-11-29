@@ -409,7 +409,7 @@ struct ContentView: View {
 
     private func hourlyCard(_ weather: WeatherSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            sectionHeading("Hourly forecast", symbol: "clock")
+            NavigationLink { HourlyForecastView(weather: weather, temperatureUnit: temperatureUnit) } label: { sectionHeading("Hourly forecast", symbol: "clock").foregroundStyle(.primary) }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 0) {
                     ForEach(weather.hourly.prefix(24)) { hour in
@@ -452,7 +452,7 @@ struct ContentView: View {
         let totalRange = max(rangeHigh - rangeLow, 1)
 
         return VStack(alignment: .leading, spacing: 12) {
-            sectionHeading("10-day forecast", symbol: "calendar")
+            NavigationLink { TenDayForecastView(weather: weather, temperatureUnit: temperatureUnit) } label: { sectionHeading("10-day forecast", symbol: "calendar").foregroundStyle(.primary) }
             ForEach(days) { day in
                 HStack(spacing: 6) {
                     Text(day.dayLabel == "Today" ? "Today" : String(day.dayLabel.prefix(3)))
@@ -643,7 +643,7 @@ struct ContentView: View {
 
     private func radarCard(_ weather: WeatherSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionHeading("Precipitation radar", symbol: "map")
+            NavigationLink { RadarDetailView(weather: weather) } label: { sectionHeading("Precipitation radar", symbol: "map").foregroundStyle(.primary) }
             RainRadarMap(coordinate: CLLocationCoordinate2D(latitude: weather.latitude, longitude: weather.longitude))
                 .frame(maxWidth: .infinity, minHeight: 250, maxHeight: 300)
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
