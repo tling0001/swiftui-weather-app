@@ -27,7 +27,7 @@ struct WeatherService {
         return try JSONDecoder().decode(GeocodingResponse.self, from: data).results ?? []
     }
 
-    func forecast(latitude: Double, longitude: Double, placeName: String, country: String = "") async throws -> WeatherSnapshot {
+    func forecast(latitude: Double, longitude: Double, placeName: String, country: String = "", temperatureUnit: TemperatureUnit = .fahrenheit, windUnit: WindUnit = .mph, precipitationUnit: PrecipitationUnit = .inch) async throws -> WeatherSnapshot {
         var components = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
         components.queryItems = [
             URLQueryItem(name: "latitude", value: String(latitude)),
@@ -35,9 +35,9 @@ struct WeatherService {
             URLQueryItem(name: "current", value: "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m"),
             URLQueryItem(name: "hourly", value: "temperature_2m,precipitation_probability,weather_code"),
             URLQueryItem(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max"),
-            URLQueryItem(name: "temperature_unit", value: "fahrenheit"),
-            URLQueryItem(name: "wind_speed_unit", value: "mph"),
-            URLQueryItem(name: "precipitation_unit", value: "inch"),
+            URLQueryItem(name: "temperature_unit", value: temperatureUnit.apiValue),
+            URLQueryItem(name: "wind_speed_unit", value: windUnit.apiValue),
+            URLQueryItem(name: "precipitation_unit", value: precipitationUnit.apiValue),
             URLQueryItem(name: "timezone", value: "auto"),
             URLQueryItem(name: "forecast_days", value: "7")
         ]
