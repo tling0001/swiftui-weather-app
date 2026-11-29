@@ -1,94 +1,56 @@
-name: iOS and iPadOS Build
+name: Build unsigned iOS IPA
 
 on:
   push:
     branches: [main]
     tags: ["v*"]
-  pull_request:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional release tag to create or update (for example v1.0.0). Leave blank to use the app version."
+        required: false
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: ios-build-${{ github.ref }}
+  group: ios-ipa-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Xcode 27 · iOS 27 SDK · ${{ matrix.device }}
+  build-unsigned-ipa:
+    name: Build unsigned iOS/iPadOS device IPA
     runs-on: xcode-27
-    strategy:
-      fail-fast: false
-      matrix:
-        device:
-          - "iPhone 18 Pro"
-          - "iPad Pro 11-inch (M5)"
     steps:
-      - uses: actions/checkout@v4
-      - name: Select Xcode 27.2 and verify SDKs
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 27.2 and verify device SDK
         run: |
           sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
           xcodebuild -version
-          xcodebuild -showsdks
           xcrun --sdk iphoneos --show-sdk-version
-          xcrun --sdk iphonesimulator --show-sdk-version
           test "$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1)" = "27"
-          test "$(xcrun --sdk iphonesimulator --show-sdk-version | cut -d. -f1)" = "27"
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Generate native Xcode project
-        run: xcodegen generate
-      - name: Build app and widget for iOS 27.2 simulator
-        run: |
-          xcodebuild \
-            -project Atmos.xcodeproj \
-            -scheme Atmos \
-            -sdk iphonesimulator27.2 \
-            -configuration Release \
-            -destination 'platform=iOS Simulator,name=${{ matrix.device }},OS=27.2' \
-            -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO \
-            build
-      - name: Build unsigned iOS/iPadOS device target with iOS 27 SDK
-        run: |
-          xcodebuild \
-            -project Atmos.xcodeproj \
-            -scheme Atmos \
-            -sdk iphoneos27.2 \
-            -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -derivedDataPath build/DeviceDerivedData \
-            CODE_SIGNING_ALLOWED=NO \
-            build
-      - name: Upload simulator and device products
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: Atmos-iOS-27-${{ matrix.device }}
-          path: |
-            build/DerivedData/Build/Products/Release-iphonesimulator/
-            build/DeviceDerivedData/Build/Products/Release-iphoneos/
-          if-no-files-found: ignore
-          retention-days: 7
 
-  package-unsigned-ipa:
-    name: Package unsigned iOS IPA
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: xcode-27
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - name: Select Xcode 27.2
-        run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
       - name: Install XcodeGen
         run: brew install xcodegen
+
+      - name: Prepare app icon asset
+        run: |
+          set -euo pipefail
+          ICON="Assets.xcassets/AppIcon.appiconset/AtmosAppIcon.jpg"
+          test -f "$ICON"
+          # The committed source image is 512px; app icon catalogs require 1024px.
+          sips -z 1024 1024 "$ICON" >/dev/null
+          sips -g pixelWidth -g pixelHeight "$ICON"
+
       - name: Generate native Xcode project
         run: xcodegen generate
-      - name: Build Release app for generic iOS device
+
+      - name: Build app and widget for real iOS/iPadOS devices
         run: |
+          set -euo pipefail
           xcodebuild \
             -project Atmos.xcodeproj \
             -scheme Atmos \
@@ -97,8 +59,10 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build/DeviceDerivedData \
             CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
             build
-      - name: Package app as unsigned IPA
+
+      - name: Package unsigned IPA
         run: |
           set -euo pipefail
           APP_PATH="build/DeviceDerivedData/Build/Products/Release-iphoneos/Atmos.app"
@@ -106,19 +70,53 @@ jobs:
           mkdir -p ipa-staging/Payload
           ditto "$APP_PATH" ipa-staging/Payload/Atmos.app
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" ipa-staging/Payload/Atmos.app/Info.plist
-          /usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" ipa-staging/Payload/Atmos.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" ipa-staging/Payload/Atmos.app/Info.plist
           ditto -c -k --sequesterRsrc --keepParent ipa-staging/Payload Atmos-unsigned.ipa
-          unzip -l Atmos-unsigned.ipa
+          unzip -t Atmos-unsigned.ipa
           shasum -a 256 Atmos-unsigned.ipa
-      - name: Upload unsigned IPA artifact
+
+      - name: Determine GitHub Release tag
+        id: release-meta
+        env:
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF_VALUE: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "push" && "$GITHUB_REF_VALUE" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_VALUE#refs/tags/}"
+          elif [[ -n "$INPUT_RELEASE_TAG" ]]; then
+            TAG="$INPUT_RELEASE_TAG"
+          else
+            VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" ipa-staging/Payload/Atmos.app/Info.plist)
+            TAG="v$VERSION"
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9]+(\.[0-9]+)*([.-][A-Za-z0-9.-]+)?$ ]]; then
+            echo "Invalid release tag: $TAG (expected v1.0.0-style tag)" >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Using GitHub Release tag: $TAG"
+
+      - name: Upload unsigned IPA build artifact
         uses: actions/upload-artifact@v4
         with:
           name: Atmos-unsigned-IPA
           path: Atmos-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
-      - name: Publish IPA to GitHub Release
+
+      - name: Create or update GitHub Release with IPA
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.release-meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Atmos ${{ steps.release-meta.outputs.tag }}
+          body: |
+            Unsigned Atmos iOS/iPadOS device build.
+
+            Install using a sideloading tool that signs the IPA for your device. This release is intentionally not code-signed.
           files: Atmos-unsigned.ipa
-          generate_release_notes: true
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          make_latest: true
