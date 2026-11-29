@@ -13,7 +13,13 @@ enum WeatherServiceError: LocalizedError {
 }
 
 struct WeatherService {
-    private let session = URLSession.shared
+    private let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 15
+        configuration.timeoutIntervalForResource = 25
+        configuration.waitsForConnectivity = false
+        return URLSession(configuration: configuration)
+    }()
 
     func searchPlaces(_ query: String) async throws -> [GeocodingResult] {
         var components = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")!
@@ -23,7 +29,10 @@ struct WeatherService {
             URLQueryItem(name: "language", value: Locale.current.language.languageCode?.identifier ?? "en"),
             URLQueryItem(name: "format", value: "json")
         ]
-        let (data, _) = try await session.data(from: components.url!)
+        let (data, response) = try await session.data(from: components.url!)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+            throw WeatherServiceError.invalidResponse
+        }
         return try JSONDecoder().decode(GeocodingResponse.self, from: data).results ?? []
     }
 
