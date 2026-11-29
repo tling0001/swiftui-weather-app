@@ -51,8 +51,7 @@ struct ContentView: View {
                         sidebarSectionTitle("CURRENT LOCATION", symbol: "location.circle")
                         if let currentLocationWeather {
                             Button {
-                                weather = currentLocationWeather
-                                selectedSection = .weather
+                                selectCurrentLocation()
                             } label: {
                                 HStack(spacing: 13) {
                                     Image(systemName: WeatherSymbol.symbol(for: currentLocationWeather.current.weatherCode, isDay: currentLocationWeather.current.isDay))
@@ -78,8 +77,8 @@ struct ContentView: View {
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 15)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(selectedSection == .weather ? Color.accentColor.opacity(0.13) : Color.clear, in: RoundedRectangle(cornerRadius: 25, style: .continuous))
-                                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 25, style: .continuous))
+                                .background(selectedSection == .weather ? Color.primary.opacity(0.055) : Color.clear, in: RoundedRectangle(cornerRadius: 25, style: .continuous))
+                                .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 25, style: .continuous))
                                 .contentShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
                             }
                             .buttonStyle(.plain)
@@ -88,7 +87,7 @@ struct ContentView: View {
                                 Label("Use current location", systemImage: "location.fill")
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(16)
-                                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 25, style: .continuous))
+                                    .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 25, style: .continuous))
                             }
                             .buttonStyle(.plain)
                         }
@@ -113,9 +112,9 @@ struct ContentView: View {
                                     windUnit: windUnit,
                                     precipitationUnit: precipitationUnit
                                 ) {
-                                    selectedSection = .place(place.id)
+                                    selectPlace(place)
                                 }
-                                .background(selectedSection == .place(place.id) ? Color.accentColor.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                                .background(selectedSection == .place(place.id) ? Color.primary.opacity(0.055) : Color.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                                 .contextMenu {
                                     Button(role: .destructive) { remove(place) } label: {
                                         Label("Remove location", systemImage: "trash")
@@ -133,7 +132,7 @@ struct ContentView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 15)
                             .padding(.vertical, 13)
-                            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     }
                     .buttonStyle(.plain)
                 }
@@ -155,8 +154,6 @@ struct ContentView: View {
                 .toolbar {
                     if selectedSection != .settings {
                         ToolbarItemGroup(placement: .topBarTrailing) {
-                            Button { showingSearch = true } label: { Image(systemName: "magnifyingglass") }
-                                .accessibilityLabel("Search places")
                             if let weather {
                                 Button {
                                     Task { await reload(weather) }
@@ -175,16 +172,8 @@ struct ContentView: View {
             }
         }
         .navigationSplitViewStyle(.balanced)
-        .tint(.blue)
         .task {
             if weather == nil { await loadDefaultWeather() }
-        }
-        .onChange(of: selectedSection) { _, selection in
-            guard let selection, case let .place(id) = selection,
-                  let place = savedPlaces.first(where: { $0.id == id }) else { return }
-            Task {
-                await loadWeather(latitude: place.latitude, longitude: place.longitude, name: place.name, country: place.country)
-            }
         }
         .onChange(of: locationManager.coordinate?.latitude) { _, _ in
             guard let coordinate = locationManager.coordinate else { return }
@@ -247,6 +236,19 @@ struct ContentView: View {
                         .padding(.bottom, 32)
                     }
                     .refreshable { await reload(weather) }
+                    .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
+                        Button { showingSearch = true } label: {
+                            Image(systemName: "magnifyingglass")
+                                .font(.system(size: 21, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 58, height: 58)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Search places")
+                        .padding(.trailing, 20)
+                        .padding(.bottom, 12)
+                    }
                 }
             } else if isLoading {
                 ContentUnavailableView {
@@ -547,6 +549,26 @@ struct ContentView: View {
         Label(title, systemImage: symbol).font(.headline)
     }
 
+    private func selectCurrentLocation() {
+        guard let snapshot = currentLocationWeather else {
+            locationManager.requestLocation()
+            return
+        }
+        withAnimation(.smooth(duration: 0.25)) {
+            weather = snapshot
+            selectedSection = .weather
+        }
+    }
+
+    private func selectPlace(_ place: SavedWeatherPlace) {
+        withAnimation(.smooth(duration: 0.2)) {
+            selectedSection = .place(place.id)
+        }
+        Task {
+            await loadWeather(latitude: place.latitude, longitude: place.longitude, name: place.name, country: place.country)
+        }
+    }
+
     private func loadDefaultWeather() async {
         isLoading = true
         defer { isLoading = false }
@@ -664,7 +686,7 @@ private struct SavedCityRow: View {
             .padding(.vertical, 13)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
         .buttonStyle(.plain)
