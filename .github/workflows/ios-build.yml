@@ -51,14 +51,14 @@ jobs:
             build
       - name: Build unsigned iOS/iPadOS device target with iOS 27 SDK
         run: |
-          xcodebuild \\
-            -project Atmos.xcodeproj \\
-            -scheme Atmos \\
-            -sdk iphoneos27.2 \\
-            -configuration Release \\
-            -destination 'generic/platform=iOS' \\
-            -derivedDataPath build/DeviceDerivedData \\
-            CODE_SIGNING_ALLOWED=NO \\
+          xcodebuild \
+            -project Atmos.xcodeproj \
+            -scheme Atmos \
+            -sdk iphoneos27.2 \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DeviceDerivedData \
+            CODE_SIGNING_ALLOWED=NO \
             build
       - name: Upload simulator and device products
         if: always()
