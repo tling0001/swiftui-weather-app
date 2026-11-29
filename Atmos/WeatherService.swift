@@ -15,8 +15,8 @@ enum WeatherServiceError: LocalizedError {
 struct WeatherService {
     private let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 15
-        configuration.timeoutIntervalForResource = 25
+        configuration.timeoutIntervalForRequest = 30
+        configuration.timeoutIntervalForResource = 60
         configuration.waitsForConnectivity = false
         return URLSession(configuration: configuration)
     }()
@@ -62,14 +62,14 @@ struct WeatherService {
                 high: daily.temperature_2m_max[index],
                 low: daily.temperature_2m_min[index],
                 weatherCode: daily.weather_code[index],
-                precipitationProbability: daily.precipitation_probability_max[index]
+                precipitationProbability: daily.precipitation_probability_max.indices.contains(index) ? (daily.precipitation_probability_max[index] ?? 0) : 0
             )
         }
         let hourForecasts = hourly.time.indices.prefix(24).map { index in
             HourlyForecast(
                 time: hourly.time[index],
                 temperature: hourly.temperature_2m[index],
-                precipitationProbability: hourly.precipitation_probability[index],
+                precipitationProbability: hourly.precipitation_probability.indices.contains(index) ? (hourly.precipitation_probability[index] ?? 0) : 0,
                 weatherCode: hourly.weather_code[index]
             )
         }
@@ -88,9 +88,9 @@ struct WeatherService {
                 isDay: current.is_day == 1,
                 high: daily.temperature_2m_max.first ?? current.temperature_2m,
                 low: daily.temperature_2m_min.first ?? current.temperature_2m,
-                sunrise: daily.sunrise.first ?? "",
-                sunset: daily.sunset.first ?? "",
-                uvIndex: daily.uv_index_max.first ?? 0
+                sunrise: daily.sunrise.first ?? nil ?? "",
+                sunset: daily.sunset.first ?? nil ?? "",
+                uvIndex: daily.uv_index_max.first ?? nil ?? 0
             ),
             hourly: Array(hourForecasts),
             daily: dayForecasts
