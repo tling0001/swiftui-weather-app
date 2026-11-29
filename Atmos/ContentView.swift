@@ -408,41 +408,56 @@ struct ContentView: View {
     }
 
     private func hourlyCard(_ weather: WeatherSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            NavigationLink { HourlyForecastView(weather: weather, temperatureUnit: temperatureUnit) } label: { sectionHeading("Hourly forecast", symbol: "clock").foregroundStyle(.primary) }
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 0) {
-                    ForEach(weather.hourly.prefix(24)) { hour in
-                        VStack(spacing: 11) {
-                            Text(hour.id == weather.hourly.first?.id ? "NOW" : hour.hourLabel.uppercased())
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(hour.id == weather.hourly.first?.id ? .primary : .secondary)
-                                .lineLimit(1)
-                            Image(systemName: WeatherSymbol.symbol(for: hour.weatherCode))
-                                .symbolRenderingMode(.multicolor)
-                                .font(.system(size: 23))
-                                .frame(height: 28)
-                            Text("\(Int(hour.temperature.rounded()))\(temperatureUnit.symbol)")
-                                .font(.subheadline.weight(.semibold))
-                                .monospacedDigit()
-                            if hour.precipitationProbability > 0 {
-                                Label("\(hour.precipitationProbability)%", systemImage: "drop.fill")
-                                    .font(.caption2.weight(.medium))
-                                    .foregroundStyle(.cyan)
+        NavigationLink {
+            HourlyForecastView(weather: weather, temperatureUnit: temperatureUnit)
+        } label: {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    sectionHeading("Hourly forecast", symbol: "clock")
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.black.opacity(0.55))
+                }
+                .foregroundStyle(.black)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 0) {
+                        ForEach(weather.hourly.prefix(24)) { hour in
+                            VStack(spacing: 11) {
+                                Text(hour.id == weather.hourly.first?.id ? "NOW" : hour.hourLabel.uppercased())
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.black)
                                     .lineLimit(1)
-                            } else {
-                                Text(" ")
-                                    .font(.caption2)
+                                Image(systemName: WeatherSymbol.symbol(for: hour.weatherCode))
+                                    .symbolRenderingMode(.multicolor)
+                                    .font(.system(size: 23))
+                                    .frame(height: 28)
+                                Text("\(Int(hour.temperature.rounded()))\(temperatureUnit.symbol)")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.black)
+                                    .monospacedDigit()
+                                if hour.precipitationProbability > 0 {
+                                    Label("\(hour.precipitationProbability)%", systemImage: "drop.fill")
+                                        .font(.caption2.weight(.medium))
+                                        .foregroundStyle(.black)
+                                        .lineLimit(1)
+                                } else {
+                                    Text(" ").font(.caption2).foregroundStyle(.black)
+                                }
                             }
+                            .frame(width: 58)
+                            .padding(.vertical, 4)
                         }
-                        .frame(width: 58)
-                        .padding(.vertical, 4)
                     }
                 }
+                .contentMargins(.trailing, 2)
             }
-            .contentMargins(.trailing, 2)
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
-        .contentCard()
+        .buttonStyle(.plain)
     }
 
     private func tabletForecastList(_ weather: WeatherSnapshot) -> some View {
