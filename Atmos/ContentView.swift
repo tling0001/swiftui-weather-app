@@ -993,14 +993,12 @@ private struct WeatherDetailSheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(22)
                     .background {
-                        RoundedRectangle(cornerRadius: 28, style: .continuous)
-                            .fill {
-                                if colorScheme == .dark {
-                                    Color.black
-                                } else {
-                                    LinearGradient(colors: detailPalette(title), startPoint: .topLeading, endPoint: .bottomTrailing)
-                                }
-                            }
+                        if colorScheme == .dark {
+                            RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color.black)
+                        } else {
+                            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                                .fill(LinearGradient(colors: detailPalette(title), startPoint: .topLeading, endPoint: .bottomTrailing))
+                        }
                     }
                     .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
 
