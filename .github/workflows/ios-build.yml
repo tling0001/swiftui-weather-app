@@ -3,6 +3,7 @@ name: iOS and iPadOS Build
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -38,7 +39,7 @@ jobs:
         run: brew install xcodegen
       - name: Generate native Xcode project
         run: xcodegen generate
-      - name: Build app and widget for iOS 27.2
+      - name: Build app and widget for iOS 27.2 simulator
         run: |
           xcodebuild \
             -project Atmos.xcodeproj \
@@ -70,3 +71,54 @@ jobs:
             build/DeviceDerivedData/Build/Products/Release-iphoneos/
           if-no-files-found: ignore
           retention-days: 7
+
+  package-unsigned-ipa:
+    name: Package unsigned iOS IPA
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: xcode-27
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode 27.2
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate native Xcode project
+        run: xcodegen generate
+      - name: Build Release app for generic iOS device
+        run: |
+          xcodebuild \
+            -project Atmos.xcodeproj \
+            -scheme Atmos \
+            -sdk iphoneos27.2 \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DeviceDerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Package app as unsigned IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="build/DeviceDerivedData/Build/Products/Release-iphoneos/Atmos.app"
+          test -d "$APP_PATH"
+          mkdir -p ipa-staging/Payload
+          ditto "$APP_PATH" ipa-staging/Payload/Atmos.app
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" ipa-staging/Payload/Atmos.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" ipa-staging/Payload/Atmos.app/Info.plist
+          ditto -c -k --sequesterRsrc --keepParent ipa-staging/Payload Atmos-unsigned.ipa
+          unzip -l Atmos-unsigned.ipa
+          shasum -a 256 Atmos-unsigned.ipa
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Atmos-unsigned-IPA
+          path: Atmos-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
+      - name: Publish IPA to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Atmos-unsigned.ipa
+          generate_release_notes: true
