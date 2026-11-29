@@ -1360,8 +1360,45 @@ private struct AlertsListView: View {
 
     var body: some View {
         Group {
-            if !isLoading && errorMessage == nil && !alerts.isEmpty {
+            if isLoading && alerts.isEmpty {
+                HStack(spacing: 10) {
+                    ProgressView().controlSize(.small)
+                    Text("Checking active weather alerts…")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            } else if let errorMessage, alerts.isEmpty {
+                HStack(spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Weather alerts unavailable").font(.subheadline.weight(.semibold))
+                        Text(errorMessage).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                    Spacer(minLength: 4)
+                    Button("Retry") { Task { await refresh() } }
+                        .font(.subheadline.weight(.semibold))
+                }
+                .padding(14)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            } else if !alerts.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.red)
+                        Text("ACTIVE WEATHER ALERTS")
+                            .font(.caption.weight(.bold))
+                            .tracking(0.7)
+                        Spacer()
+                        Text("\(alerts.count)")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 4)
                     ForEach(alerts) { alert in
                         NavigationLink {
                             AlertDetailView(alert: alert)
