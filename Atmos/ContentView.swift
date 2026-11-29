@@ -218,7 +218,7 @@ struct ContentView: View {
                     if !savedPlaces.contains(saved) { save(savedPlaces + [saved]) }
                 }
             }
-            .presentationDetents([.medium, .large])
+            .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .presentationBackground(.regularMaterial)
         }
