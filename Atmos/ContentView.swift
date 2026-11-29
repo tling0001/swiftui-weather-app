@@ -1236,24 +1236,20 @@ private struct WeatherAlertStatus: View {
     private let service = WeatherAlertsService()
 
     var body: some View {
-        if let alert {
-            HStack(spacing: 4) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.caption2)
-                Text(alert.event)
-                    .font(.caption.weight(.medium))
-                    .lineLimit(1)
-            }
-            .foregroundStyle(.red)
-            .task(id: "\\(latitude),\\(longitude)") {
-                await loadAlert()
-            }
-        } else {
-            Color.clear
-                .frame(height: 0)
-                .task(id: "\\(latitude),\\(longitude)") {
-                    await loadAlert()
+        Group {
+            if let alert {
+                HStack(spacing: 4) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.caption2)
+                    Text(alert.event)
+                        .font(.caption.weight(.medium))
+                        .lineLimit(1)
                 }
+                .foregroundStyle(.red)
+            }
+        }
+        .task(id: "\\(latitude),\\(longitude)") {
+            await loadAlert()
         }
     }
 
@@ -1301,6 +1297,9 @@ private struct SavedCityRow: View {
                 Text(snapshot.map { WeatherSymbol.description(for: $0.current.weatherCode) } ??
                      (failed ? failureReason : place.country.isEmpty ? "Saved location" : place.country))
                     .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                if let snapshot {
+                    WeatherAlertStatus(latitude: snapshot.latitude, longitude: snapshot.longitude)
+                }
             }
             Spacer(minLength: 4)
             if let snapshot {
