@@ -101,10 +101,9 @@ struct ContentView: View {
                 HStack {
                     Text("Weather").font(.largeTitle.weight(.semibold))
                     Spacer()
-                    NavigationLink(value: AtmosSection.settings) {
+                    Button { selectedSection = .settings } label: {
                         Image(systemName: "gearshape")
                     }
-                    .buttonStyle(.plain)
                     .accessibilityLabel("Settings")
                 }
                 .padding(.horizontal, 18)
