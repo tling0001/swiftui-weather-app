@@ -919,9 +919,9 @@ private struct ScallopedWeatherShape: Shape {
         var path = Path()
         for step in 0...120 {
             let angle = Double(step) / 120 * .pi * 2 - .pi / 2
-            let wave = 1 + 0.045 * cos(12 * angle)
-            let point = CGPoint(x: center.x + cos(angle) * radius * wave,
-                                y: center.y + sin(angle) * radius * wave)
+            let wave = CGFloat(1 + 0.045 * cos(12 * angle))
+            let point = CGPoint(x: center.x + CGFloat(cos(angle)) * radius * wave,
+                                y: center.y + CGFloat(sin(angle)) * radius * wave)
             if step == 0 { path.move(to: point) } else { path.addLine(to: point) }
         }
         path.closeSubpath()
