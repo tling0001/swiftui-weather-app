@@ -1,0 +1,162 @@
+import Foundation
+import MapKit
+import SwiftUI
+
+enum TemperatureUnit: String, CaseIterable, Identifiable {
+    case fahrenheit, celsius
+    var id: String { rawValue }
+    var title: String { self == .fahrenheit ? "Fahrenheit" : "Celsius" }
+    var symbol: String { self == .fahrenheit ? "°F" : "°C" }
+    var apiValue: String { self == .fahrenheit ? "fahrenheit" : "celsius" }
+}
+enum WindUnit: String, CaseIterable, Identifiable {
+    case mph, kmh
+    var id: String { rawValue }
+    var title: String { self == .mph ? "Miles per hour" : "Kilometers per hour" }
+    var apiValue: String { self == .mph ? "mph" : "kmh" }
+}
+enum PrecipitationUnit: String, CaseIterable, Identifiable {
+    case inch, millimeter
+    var id: String { rawValue }
+    var title: String { self == .inch ? "Inches" : "Millimeters" }
+    var apiValue: String { self == .inch ? "inch" : "mm" }
+}
+struct SavedWeatherPlace: Codable, Identifiable, Hashable {
+    var id: String { "\(latitude),\(longitude)" }
+    let name: String
+    let country: String
+    let latitude: Double
+    let longitude: Double
+    init(name: String, country: String, latitude: Double, longitude: Double) {
+        self.name = name; self.country = country; self.latitude = latitude; self.longitude = longitude
+    }
+    init(_ place: GeocodingResult) {
+        self.init(name: place.name, country: place.country ?? "", latitude: place.latitude, longitude: place.longitude)
+    }
+    var title: String { country.isEmpty ? name : "\(name), \(country)" }
+}
+struct WeatherAlert: Decodable, Identifiable {
+    let id: String
+    let event: String
+    let headline: String?
+    let description: String?
+    let instruction: String?
+    let severity: String?
+    let urgency: String?
+    let effective: String?
+    let expires: String?
+    enum CodingKeys: String, CodingKey { case id, properties }
+    enum PropertyKeys: String, CodingKey { case event, headline, description, instruction, severity, urgency, effective, expires }
+    init(from decoder: Decoder) throws {
+        let root = try decoder.container(keyedBy: CodingKeys.self)
+        id = try root.decode(String.self, forKey: .id)
+        let values = try root.nestedContainer(keyedBy: PropertyKeys.self, forKey: .properties)
+        event = try values.decodeIfPresent(String.self, forKey: .event) ?? "Weather alert"
+        headline = try values.decodeIfPresent(String.self, forKey: .headline)
+        description = try values.decodeIfPresent(String.self, forKey: .description)
+        instruction = try values.decodeIfPresent(String.self, forKey: .instruction)
+        severity = try values.decodeIfPresent(String.self, forKey: .severity)
+        urgency = try values.decodeIfPresent(String.self, forKey: .urgency)
+        effective = try values.decodeIfPresent(String.self, forKey: .effective)
+        expires = try values.decodeIfPresent(String.self, forKey: .expires)
+    }
+}
+struct WeatherAlertResponse: Decodable { let features: [WeatherAlert] }
+struct WidgetWeatherSnapshot: Codable {
+    let place: String
+    let temperature: Int
+    let high: Int
+    let low: Int
+    let condition: String
+    let symbol: String
+    let updatedAt: Date
+    init(_ weather: WeatherSnapshot) {
+        place = weather.locationTitle
+        temperature = Int(weather.current.temperature.rounded())
+        high = Int(weather.current.high.rounded())
+        low = Int(weather.current.low.rounded())
+        condition = WeatherSymbol.description(for: weather.current.weatherCode)
+        symbol = WeatherSymbol.symbol(for: weather.current.weatherCode, isDay: weather.current.isDay)
+        updatedAt = .now
+    }
+}
+enum WidgetWeatherCache {
+    static let appGroup = "group.com.tling0001.Atmos"
+    static let key = "latest-weather-snapshot"
+    static func save(_ weather: WeatherSnapshot) {
+        guard let data = try? JSONEncoder().encode(WidgetWeatherSnapshot(weather)) else { return }
+        UserDefaults(suiteName: appGroup)?.set(data, forKey: key)
+    }
+    static func load() -> WidgetWeatherSnapshot? {
+        guard let data = UserDefaults(suiteName: appGroup)?.data(forKey: key) else { return nil }
+        return try? JSONDecoder().decode(WidgetWeatherSnapshot.self, from: data)
+    }
+}
+struct WeatherAlertsService {
+    func activeAlerts(latitude: Double, longitude: Double) async throws -> [WeatherAlert] {
+        var request = URLRequest(url: URL(string: "https://api.weather.gov/alerts/active?point=\(latitude),\(longitude)")!)
+        request.setValue("AtmosWeather/1.0 (weather app)", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/geo+json", forHTTPHeaderField: "Accept")
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { return [] }
+        return try JSONDecoder().decode(WeatherAlertResponse.self, from: data).features
+    }
+}
+struct RainRadarMap: View {
+    let coordinate: CLLocationCoordinate2D
+    var body: some View {
+        RainRadarMapRepresentable(coordinate: coordinate)
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .overlay(alignment: .topLeading) {
+                Label("Radar", systemImage: "dot.radiowaves.left.and.right")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 12).padding(.vertical, 9)
+                    .glassEffect(.regular, in: Capsule()).padding(14)
+            }
+            .overlay(alignment: .bottomLeading) {
+                Text("RainViewer radar · Map data © Apple")
+                    .font(.caption2).padding(9)
+                    .background(.regularMaterial, in: Capsule()).padding(10)
+            }
+    }
+}
+private struct RainRadarMapRepresentable: UIViewRepresentable {
+    let coordinate: CLLocationCoordinate2D
+    func makeUIView(context: Context) -> MKMapView {
+        let map = MKMapView()
+        map.delegate = context.coordinator
+        map.showsCompass = true
+        map.showsScale = true
+        map.pointOfInterestFilter = .excludingAll
+        map.setRegion(MKCoordinateRegion(center: coordinate, latitudinalMeters: 180_000, longitudinalMeters: 180_000), animated: false)
+        context.coordinator.loadRadar(on: map)
+        return map
+    }
+    func updateUIView(_ map: MKMapView, context: Context) {
+        if abs(map.centerCoordinate.latitude - coordinate.latitude) > 0.01 || abs(map.centerCoordinate.longitude - coordinate.longitude) > 0.01 {
+            map.setRegion(MKCoordinateRegion(center: coordinate, latitudinalMeters: 180_000, longitudinalMeters: 180_000), animated: true)
+        }
+    }
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    final class Coordinator: NSObject, MKMapViewDelegate {
+        private var overlay: MKTileOverlay?
+        func loadRadar(on map: MKMapView) {
+            Task {
+                do {
+                    let (data, _) = try await URLSession.shared.data(from: URL(string: "https://api.rainviewer.com/public/weather-maps.json")!)
+                    let root = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+                    let host = root?["host"] as? String ?? "https://tilecache.rainviewer.com"
+                    let past = (root?["radar"] as? [String: Any])?["past"] as? [[String: Any]]
+                    guard let latest = past?.last, let path = latest["path"] as? String else { return }
+                    let tiles = MKTileOverlay(urlTemplate: "\(host)\(path)/256/{z}/{x}/{y}/2/1_1.png")
+                    tiles.canReplaceMapContent = false
+                    await MainActor.run { overlay = tiles; map.addOverlay(tiles, level: .aboveLabels) }
+                } catch { }
+            }
+        }
+        func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            if let tiles = overlay as? MKTileOverlay { return MKTileOverlayRenderer(tileOverlay: tiles) }
+            return MKOverlayRenderer(overlay: overlay)
+        }
+    }
+}
