@@ -224,44 +224,63 @@ struct ContentView: View {
     }
 
     private func hero(_ weather: WeatherSnapshot) -> some View {
-        VStack(spacing: 8) {
-            HStack {
-                Label(weather.locationTitle, systemImage: "location.fill")
-                    .font(.subheadline.weight(.medium))
-                    .lineLimit(1)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(weather.locationTitle)
+                        .font(.title2.weight(.semibold))
+                        .lineLimit(1)
+                    Text(Date.now.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.76))
+                }
                 Spacer()
                 Button {
                     toggleSaved(weather)
                 } label: {
                     Image(systemName: isSaved(weather) ? "star.fill" : "star")
                         .font(.title3)
+                        .frame(width: 42, height: 42)
+                        .background(.white.opacity(0.13), in: Circle())
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(isSaved(weather) ? "Remove from saved places" : "Save this place")
             }
-            .foregroundStyle(.white.opacity(0.88))
-            Image(systemName: WeatherSymbol.symbol(for: weather.current.weatherCode, isDay: weather.current.isDay))
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(.white, .yellow)
-                .font(.system(size: 72, weight: .light))
-                .symbolEffect(.breathe, options: .nonRepeating)
-            Text("\(Int(weather.current.temperature.rounded()))\(temperatureUnit.symbol)")
-                .font(.system(size: 88, weight: .thin, design: .rounded))
-                .contentTransition(.numericText())
-                .minimumScaleFactor(0.65)
-                .lineLimit(1)
+
+            HStack(alignment: .center, spacing: 8) {
+                Text("\(Int(weather.current.temperature.rounded()))°")
+                    .font(.system(size: 104, weight: .thin, design: .rounded))
+                    .contentTransition(.numericText())
+                    .minimumScaleFactor(0.55)
+                    .lineLimit(1)
+                    .layoutPriority(1)
+                Spacer(minLength: 0)
+                Image(systemName: WeatherSymbol.symbol(for: weather.current.weatherCode, isDay: weather.current.isDay))
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(.white, .yellow)
+                    .font(.system(size: 82, weight: .light))
+                    .symbolEffect(.breathe, options: .nonRepeating)
+                    .frame(width: 112, height: 104)
+            }
+
             Text(WeatherSymbol.description(for: weather.current.weatherCode))
-                .font(.title3.weight(.medium))
-            Text("Feels like \(Int(weather.current.feelsLike.rounded()))° · H: \(Int(weather.current.high.rounded()))°  L: \(Int(weather.current.low.rounded()))°")
-                .font(.subheadline)
-                .foregroundStyle(.white.opacity(0.78))
+                .font(.title3.weight(.semibold))
+            HStack(spacing: 12) {
+                Label("Feels like \(Int(weather.current.feelsLike.rounded()))°", systemImage: "thermometer.medium")
+                Text("H: \(Int(weather.current.high.rounded()))°")
+                Text("L: \(Int(weather.current.low.rounded()))°")
+            }
+            .font(.subheadline)
+            .foregroundStyle(.white.opacity(0.82))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
         }
         .foregroundStyle(.white)
-        .padding(22)
-        .frame(maxWidth: .infinity)
-        .background(.ultraThinMaterial.opacity(0.20), in: RoundedRectangle(cornerRadius: 30, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: 30, style: .continuous).strokeBorder(.white.opacity(0.22), lineWidth: 1) }
+        .padding(.horizontal, 8)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
     }
 
