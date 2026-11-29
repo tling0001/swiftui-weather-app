@@ -7,7 +7,7 @@ struct ContentView: View {
     @State private var weather: WeatherSnapshot?
     @State private var isLoading = false
     @State private var showingSearch = false
-    @State private var selectedSection: AtmosSection = .weather
+    @State private var selectedSection: AtmosSection? = .weather
     @State private var errorMessage: String?
     @AppStorage("savedWeatherPlaces") private var savedPlacesJSON = "[]"
     @AppStorage("temperatureUnit") private var temperatureRaw = TemperatureUnit.fahrenheit.rawValue
@@ -63,6 +63,7 @@ struct ContentView: View {
                 }
             }
             .listStyle(.sidebar)
+            .navigationSplitViewColumnWidth(min: 225, ideal: 260, max: 320)
             .navigationTitle("Atmos")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -96,13 +97,12 @@ struct ContentView: View {
             }
         }
         .navigationSplitViewStyle(.balanced)
-        .navigationSplitViewColumnWidth(min: 225, ideal: 260, max: 320)
         .tint(.blue)
         .task {
             if weather == nil { await loadDefaultWeather() }
         }
         .onChange(of: selectedSection) { _, selection in
-            guard case let .place(id) = selection,
+            guard let selection, case let .place(id) = selection,
                   let place = savedPlaces.first(where: { $0.id == id }) else { return }
             Task {
                 await loadWeather(latitude: place.latitude, longitude: place.longitude, name: place.name, country: place.country)
