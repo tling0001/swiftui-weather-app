@@ -603,15 +603,10 @@ struct ContentView: View {
         return valid.count == defaultWeatherDetailOrder.count ? valid : defaultWeatherDetailOrder
     }
 
-    private func moveWeatherDetail(_ source: String, before destination: String) {
-        guard source != destination else { return }
-        var order = weatherDetailOrder
-        guard let from = order.firstIndex(of: source), let to = order.firstIndex(of: destination) else { return }
-        let item = order.remove(at: from)
-        order.insert(item, at: to)
-        if let data = try? JSONEncoder().encode(order), let value = String(data: data, encoding: .utf8) {
-            weatherDetailsOrderJSON = value
-        }
+    private func saveWeatherDetailOrder(_ order: [String]) {
+        guard let data = try? JSONEncoder().encode(order),
+              let value = String(data: data, encoding: .utf8) else { return }
+        weatherDetailsOrderJSON = value
     }
 
     private func reorderPlaces(_ sourceID: String, before destinationID: String) {
@@ -630,18 +625,22 @@ struct ContentView: View {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 10) {
                 ForEach(weatherDetailOrder, id: \.self) { title in
                     weatherDetailTile(title, weather: weather)
-                        .draggable(title) {
+                        .opacity(draggedWeatherDetail == title ? 0.38 : 1)
+                        .onDrag {
+                            draggedWeatherDetail = title
+                            return NSItemProvider(object: title as NSString)
+                        } preview: {
                             weatherDetailTile(title, weather: weather, dragPreview: true)
                                 .frame(width: 190, height: 168)
                         }
-                        .dropDestination(for: String.self) { items, _ in
-                            guard let source = items.first, source != title else { return false }
-                            withAnimation(.interactiveSpring(response: 0.32, dampingFraction: 0.78)) {
-                                moveWeatherDetail(source, before: title)
-                            }
-                            draggedWeatherDetail = nil
-                            return true
-                        }
+                        .onDrop(of: [UTType.text], delegate: WeatherDetailReorderDelegate(
+                            item: title,
+                            order: Binding(
+                                get: { weatherDetailOrder },
+                                set: { saveWeatherDetailOrder($0) }
+                            ),
+                            draggedItem: $draggedWeatherDetail
+                        ))
                 }
             }
             .animation(.spring(response: 0.38, dampingFraction: 0.78), value: weatherDetailOrder)
