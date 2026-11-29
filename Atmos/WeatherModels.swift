@@ -37,7 +37,7 @@ struct HourlyForecast: Identifiable, Sendable {
     var id: String { time }
 
     var hourLabel: String {
-        guard let date = ISO8601DateFormatter.local.date(from: time) else { return "—" }
+        guard let date = WeatherDateFormatting.hour.date(from: time) else { return "—" }
         return date.formatted(date: .omitted, time: .shortened)
     }
 }
@@ -51,7 +51,7 @@ struct DailyForecast: Identifiable, Sendable {
     var id: String { date }
 
     var dayLabel: String {
-        guard let parsed = ISO8601DateFormatter.local.date(from: date) else { return "—" }
+        guard let parsed = WeatherDateFormatting.day.date(from: date) else { return "—" }
         if Calendar.current.isDateInToday(parsed) { return "Today" }
         return parsed.formatted(.dateTime.weekday(.wide))
     }
@@ -146,4 +146,20 @@ enum WeatherSymbol {
         default: return "Conditions"
         }
     }
+}
+
+enum WeatherDateFormatting {
+    static let hour: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        return formatter
+    }()
+
+    static let day: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
 }
