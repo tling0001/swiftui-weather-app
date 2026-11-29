@@ -145,8 +145,8 @@ struct ContentView: View {
                             }
                             .buttonStyle(.plain)
                         } else {
-                            NavigationLink {
-                                dashboard.task { locationManager.requestLocation() }
+                            Button {
+                                locationManager.requestLocation()
                             } label: {
                                 Label("Use current location", systemImage: "location.fill")
                                     .frame(maxWidth: .infinity, alignment: .leading)
