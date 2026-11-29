@@ -1,0 +1,149 @@
+import Foundation
+
+struct WeatherSnapshot: Sendable {
+    let name: String
+    let country: String
+    let latitude: Double
+    let longitude: Double
+    let current: CurrentWeather
+    let hourly: [HourlyForecast]
+    let daily: [DailyForecast]
+
+    var locationTitle: String {
+        country.isEmpty ? name : "\(name), \(country)"
+    }
+}
+
+struct CurrentWeather: Sendable {
+    let temperature: Double
+    let feelsLike: Double
+    let humidity: Int
+    let precipitation: Double
+    let windSpeed: Double
+    let weatherCode: Int
+    let isDay: Bool
+    let high: Double
+    let low: Double
+    let sunrise: String
+    let sunset: String
+    let uvIndex: Double
+}
+
+struct HourlyForecast: Identifiable, Sendable {
+    let time: String
+    let temperature: Double
+    let precipitationProbability: Int
+    let weatherCode: Int
+    var id: String { time }
+
+    var hourLabel: String {
+        guard let date = ISO8601DateFormatter.local.date(from: time) else { return "—" }
+        return date.formatted(date: .omitted, time: .shortened)
+    }
+}
+
+struct DailyForecast: Identifiable, Sendable {
+    let date: String
+    let high: Double
+    let low: Double
+    let weatherCode: Int
+    let precipitationProbability: Int
+    var id: String { date }
+
+    var dayLabel: String {
+        guard let parsed = ISO8601DateFormatter.local.date(from: date) else { return "—" }
+        if Calendar.current.isDateInToday(parsed) { return "Today" }
+        return parsed.formatted(.dateTime.weekday(.wide))
+    }
+}
+
+struct GeocodingResult: Decodable, Identifiable, Sendable {
+    let id: Int
+    let name: String
+    let latitude: Double
+    let longitude: Double
+    let country: String?
+    let admin1: String?
+
+    var subtitle: String {
+        [admin1, country].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+}
+
+struct GeocodingResponse: Decodable {
+    let results: [GeocodingResult]?
+}
+
+struct ForecastResponse: Decodable {
+    struct Current: Decodable {
+        let temperature_2m: Double
+        let apparent_temperature: Double
+        let relative_humidity_2m: Int
+        let precipitation: Double
+        let weather_code: Int
+        let is_day: Int
+        let wind_speed_10m: Double
+    }
+    struct Hourly: Decodable {
+        let time: [String]
+        let temperature_2m: [Double]
+        let precipitation_probability: [Int]
+        let weather_code: [Int]
+    }
+    struct Daily: Decodable {
+        let time: [String]
+        let temperature_2m_max: [Double]
+        let temperature_2m_min: [Double]
+        let weather_code: [Int]
+        let precipitation_probability_max: [Int]
+        let sunrise: [String]
+        let sunset: [String]
+        let uv_index_max: [Double]
+    }
+    let current: Current
+    let hourly: Hourly
+    let daily: Daily
+}
+
+extension ISO8601DateFormatter {
+    static let local: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter
+    }()
+}
+
+enum WeatherSymbol {
+    static func symbol(for code: Int, isDay: Bool = true) -> String {
+        switch code {
+        case 0: return isDay ? "sun.max.fill" : "moon.stars.fill"
+        case 1: return isDay ? "sun.max.fill" : "moon.stars.fill"
+        case 2: return isDay ? "cloud.sun.fill" : "cloud.moon.fill"
+        case 3: return "cloud.fill"
+        case 45, 48: return "cloud.fog.fill"
+        case 51, 53, 55, 56, 57: return "cloud.drizzle.fill"
+        case 61, 63, 65, 66, 67: return "cloud.rain.fill"
+        case 71, 73, 75, 77: return "cloud.snow.fill"
+        case 80, 81, 82: return "cloud.heavyrain.fill"
+        case 85, 86: return "cloud.snow.fill"
+        case 95, 96, 99: return "cloud.bolt.rain.fill"
+        default: return "cloud.sun.fill"
+        }
+    }
+
+    static func description(for code: Int) -> String {
+        switch code {
+        case 0: return "Clear"
+        case 1: return "Mostly clear"
+        case 2: return "Partly cloudy"
+        case 3: return "Overcast"
+        case 45, 48: return "Fog"
+        case 51, 53, 55, 56, 57: return "Drizzle"
+        case 61, 63, 65, 66, 67: return "Rain"
+        case 71, 73, 75, 77, 85, 86: return "Snow"
+        case 80, 81, 82: return "Rain showers"
+        case 95, 96, 99: return "Thunderstorms"
+        default: return "Conditions"
+        }
+    }
+}
