@@ -1,24 +1,45 @@
 # Atmos — Native SwiftUI Weather
 
-A native iOS 26+ weather app built entirely with SwiftUI. The interface follows Apple's Human Interface Guidelines and uses Liquid Glass selectively for controls and supporting surfaces.
+Atmos is a native iPhone and iPad weather app built with SwiftUI and Apple frameworks. It follows Apple's Human Interface Guidelines and uses Liquid Glass selectively for controls and navigation.
 
 ## Requirements
-- Xcode 26 or later
-- iOS 26.0+
+- Xcode 27 (CI uses Xcode 27.2 and the iOS/iPadOS 27.2 SDK)
+- iOS 26.0 or later
 - iPhone and iPad
+- XcodeGen (brew install xcodegen)
 
-## Open
-Open `Atmos.xcodeproj` in Xcode, select the Atmos scheme, choose an iOS 26+ simulator or device, and run.
+## Build
+1. Install XcodeGen: brew install xcodegen
+2. Generate the project: xcodegen generate
+3. Open Atmos.xcodeproj in Xcode.
+4. Select the Atmos scheme and an iOS 26+ simulator or device.
 
-## Weather data
-Forecasts and geocoding are provided by [Open-Meteo](https://open-meteo.com/) with no API key required. Current-location weather uses Core Location and asks for permission only when you tap the location control.
+GitHub Actions builds the app and WidgetKit extension against the iOS 27.2 SDK on iPhone and iPad simulators.
+
+## Features
+- Current conditions, hourly forecast, and 7-day forecast
+- Saved cities and multi-city weather list
+- MapKit map with RainViewer radar tile overlay
+- Active US National Weather Service alerts for supported US locations
+- Fahrenheit/Celsius, mph/km/h, and inches/millimeters preferences
+- Home Screen widgets (small, medium, and large)
+- Adaptive iPhone and iPad layouts
+- Optional current-location weather with Core Location
+
+## Data providers
+- Forecasts and geocoding: Open-Meteo
+- Radar tiles: RainViewer
+- US weather alerts: National Weather Service API
+- Maps: Apple MapKit
+
+## Widgets
+The widget reads the most recently viewed forecast from the shared App Group container. Open Atmos and refresh a location to update the widget. Add Atmos Weather from the iOS Home Screen widget gallery.
 
 ## Privacy
-Location is used only to request weather for your current coordinates. It is not stored or sent to an account service.
+Atmos does not require an account. Saved locations and preferences stay on device. Location is requested only after tapping the location control. Weather requests send coordinates to the selected weather provider.
 
 ## Project structure
-- `AtmosApp.swift` — app entry point
-- `ContentView.swift` — main weather experience and city search
-- `WeatherService.swift` — Open-Meteo forecast and geocoding client
-- `WeatherModels.swift` — API response models and presentation helpers
-- `LocationManager.swift` — native Core Location integration
+- Atmos/ — native SwiftUI application
+- AtmosWeatherWidget/ — native WidgetKit extension
+- project.yml — XcodeGen project definition
+- .github/workflows/ios-build.yml — iOS/iPadOS 27 simulator builds
