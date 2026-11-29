@@ -14,7 +14,7 @@ Atmos is a native iPhone and iPad weather app built with SwiftUI and Apple frame
 3. Open Atmos.xcodeproj in Xcode.
 4. Select the Atmos scheme and an iOS 26+ simulator or device.
 
-GitHub Actions builds the app and WidgetKit extension against the iOS 27.2 SDK on iPhone and iPad simulators.
+GitHub Actions builds the app and WidgetKit extension against both the iOS 27.2 device SDK and iOS 27.2 Simulator SDK, then builds on iPhone and iPad simulators.
 
 ## Features
 - Current conditions, hourly forecast, and 7-day forecast
