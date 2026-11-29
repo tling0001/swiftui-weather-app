@@ -71,7 +71,7 @@ struct WeatherService {
                 precipitationProbability: daily.precipitation_probability_max.indices.contains(index) ? (daily.precipitation_probability_max[index] ?? 0) : 0
             )
         }
-        let hourForecasts = hourly.time.indices.prefix(24).map { index in
+        let hourForecasts = hourly.time.indices.map { index in
             HourlyForecast(
                 time: hourly.time[index],
                 temperature: hourly.temperature_2m[index],
