@@ -48,7 +48,7 @@ struct WeatherService {
             URLQueryItem(name: "wind_speed_unit", value: windUnit.apiValue),
             URLQueryItem(name: "precipitation_unit", value: precipitationUnit.apiValue),
             URLQueryItem(name: "timezone", value: "auto"),
-            URLQueryItem(name: "forecast_days", value: "7")
+            URLQueryItem(name: "forecast_days", value: "10")
         ]
         let (data, response) = try await session.data(from: components.url!)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw WeatherServiceError.invalidResponse }
