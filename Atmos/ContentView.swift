@@ -624,36 +624,46 @@ private struct SavedCityRow: View {
 
     var body: some View {
         Button(action: onSelect) {
-            HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(place.name).font(.headline).foregroundStyle(.primary)
-                    Text(place.country.isEmpty ? "Saved location" : place.country)
-                        .font(.caption).foregroundStyle(.secondary)
-                    if let snapshot {
-                        Text(WeatherSymbol.description(for: snapshot.current.weatherCode))
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
+            HStack(spacing: 12) {
+                Image(systemName: snapshot.map { WeatherSymbol.symbol(for: $0.current.weatherCode, isDay: $0.current.isDay) } ?? "cloud.sun.fill")
+                    .symbolRenderingMode(.multicolor)
+                    .font(.system(size: 29))
+                    .frame(width: 40, height: 42)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(place.name)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(snapshot.map { WeatherSymbol.description(for: $0.current.weatherCode) } ?? (failed ? "Forecast unavailable" : place.country.isEmpty ? "Saved location" : place.country))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
-                Spacer(minLength: 8)
+                Spacer(minLength: 4)
                 if let snapshot {
-                    Image(systemName: WeatherSymbol.symbol(for: snapshot.current.weatherCode, isDay: snapshot.current.isDay))
-                        .symbolRenderingMode(.multicolor)
-                        .font(.title2)
-                    VStack(alignment: .trailing, spacing: 3) {
+                    VStack(alignment: .trailing, spacing: 2) {
                         Text("\(Int(snapshot.current.temperature.rounded()))\(temperatureUnit.symbol)")
-                            .font(.title2.weight(.medium)).foregroundStyle(.primary)
+                            .font(.system(size: 27, weight: .regular, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundStyle(.primary)
                         Text("H: \(Int(snapshot.current.high.rounded()))°  L: \(Int(snapshot.current.low.rounded()))°")
-                            .font(.caption2).foregroundStyle(.secondary)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
                     }
                 } else if failed {
-                    Image(systemName: "wifi.slash").foregroundStyle(.tertiary)
+                    Image(systemName: "wifi.slash")
+                        .foregroundStyle(.tertiary)
                 } else {
                     ProgressView().controlSize(.small)
                 }
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
             }
-            .padding(.vertical, 7)
-            .contentShape(Rectangle())
+            .padding(.horizontal, 13)
+            .padding(.vertical, 13)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         }
         .buttonStyle(.plain)
         .task(id: place.id) {
