@@ -6,12 +6,28 @@ struct WeatherConditionSymbolStyle: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     let weatherCode: Int
 
-    // Keep the cloud layer consistent throughout the app while retaining
-    // enough light/dark separation against the system background.
+    // A shared tonal family, with subtle condition-specific cloud hues.
     private var cloudColor: Color {
-        colorScheme == .light
-            ? Color(red: 0.61, green: 0.66, blue: 0.72)
-            : Color(red: 0.72, green: 0.77, blue: 0.83)
+        let light: Color
+        let dark: Color
+        switch weatherCode {
+        case 45, 48:
+            light = Color(red: 0.70, green: 0.75, blue: 0.80)
+            dark = Color(red: 0.79, green: 0.84, blue: 0.89)
+        case 51...67, 80...82:
+            light = Color(red: 0.54, green: 0.63, blue: 0.72)
+            dark = Color(red: 0.67, green: 0.76, blue: 0.85)
+        case 71...77, 85...86:
+            light = Color(red: 0.72, green: 0.77, blue: 0.82)
+            dark = Color(red: 0.83, green: 0.87, blue: 0.91)
+        case 95...99:
+            light = Color(red: 0.48, green: 0.56, blue: 0.68)
+            dark = Color(red: 0.62, green: 0.70, blue: 0.82)
+        default:
+            light = Color(red: 0.61, green: 0.66, blue: 0.72)
+            dark = Color(red: 0.72, green: 0.77, blue: 0.83)
+        }
+        return colorScheme == .light ? light : dark
     }
 
     private var precipitationColor: Color {
@@ -177,8 +193,9 @@ struct RainRadarMap: View {
     let coordinate: CLLocationCoordinate2D
     var framePath: String? = nil
     var radarHost: String = "https://tilecache.rainviewer.com"
+    var onTap: (() -> Void)? = nil
     var body: some View {
-        RainRadarMapRepresentable(coordinate: coordinate, framePath: framePath, radarHost: radarHost)
+        RainRadarMapRepresentable(coordinate: coordinate, framePath: framePath, radarHost: radarHost, onTap: onTap)
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .overlay(alignment: .topLeading) {
                 Label("Radar", systemImage: "dot.radiowaves.left.and.right")
@@ -198,10 +215,18 @@ private struct RainRadarMapRepresentable: UIViewRepresentable {
     let coordinate: CLLocationCoordinate2D
     let framePath: String?
     let radarHost: String
+    let onTap: (() -> Void)?
 
     func makeUIView(context: Context) -> MKMapView {
         let map = MKMapView()
         map.delegate = context.coordinator
+        if onTap != nil {
+            let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleMapTap))
+            tap.cancelsTouchesInView = false
+            tap.delegate = context.coordinator
+            map.addGestureRecognizer(tap)
+            context.coordinator.onTap = onTap
+        }
         map.showsCompass = true
         map.showsScale = true
         map.pointOfInterestFilter = .excludingAll
@@ -219,7 +244,11 @@ private struct RainRadarMapRepresentable: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    final class Coordinator: NSObject, MKMapViewDelegate {
+    final class Coordinator: NSObject, MKMapViewDelegate, UIGestureRecognizerDelegate {
+        var onTap: (() -> Void)?
+        @objc func handleMapTap() { onTap?() }
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool { true }
+
         private var overlay: MKTileOverlay?
         private var currentTemplate: String?
 
