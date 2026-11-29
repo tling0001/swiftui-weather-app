@@ -328,9 +328,9 @@ struct ContentView: View {
             sectionHeading("Hourly forecast", symbol: "clock")
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 0) {
-                    ForEach(Array(weather.hourly.prefix(24).enumerated()), id: \.element.id) { index, hour in
+                    ForEach(weather.hourly.prefix(24)) { hour in
                         VStack(spacing: 11) {
-                            Text(index == 0 ? "NOW" : hour.hourLabel.uppercased())
+                            Text(hour.id == weather.hourly.first?.id ? "NOW" : hour.hourLabel.uppercased())
                                 .font(.caption2.weight(.semibold))
                                 .foregroundStyle(index == 0 ? .primary : .secondary)
                                 .lineLimit(1)
