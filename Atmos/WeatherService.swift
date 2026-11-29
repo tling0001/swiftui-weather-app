@@ -94,9 +94,9 @@ struct WeatherService {
                 isDay: current.is_day == 1,
                 high: daily.temperature_2m_max.first ?? current.temperature_2m,
                 low: daily.temperature_2m_min.first ?? current.temperature_2m,
-                sunrise: daily.sunrise.first ?? nil ?? "",
-                sunset: daily.sunset.first ?? nil ?? "",
-                uvIndex: daily.uv_index_max.first ?? nil ?? 0
+                sunrise: daily.sunrise.first.flatMap { $0 } ?? "",
+                sunset: daily.sunset.first.flatMap { $0 } ?? "",
+                uvIndex: daily.uv_index_max.first.flatMap { $0 } ?? 0
             ),
             hourly: Array(hourForecasts),
             daily: dayForecasts
