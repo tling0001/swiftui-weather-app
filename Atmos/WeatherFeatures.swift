@@ -23,7 +23,7 @@ struct WeatherConditionSymbolStyle: ViewModifier {
     func body(content: Content) -> some View {
         content
             .symbolRenderingMode(.palette)
-            .foregroundStyle(cloudColor, accentColor)
+            .foregroundStyle(accentColor, cloudColor)
     }
 }
 
