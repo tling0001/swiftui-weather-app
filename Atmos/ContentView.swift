@@ -117,12 +117,13 @@ struct ContentView: View {
                                     draggedPlaceID = place.id
                                     return NSItemProvider(object: place.id as NSString)
                                 }
-                                .onDrop(of: [UTType.text], isTargeted: nil) { providers in
+                                .onDrop(of: [UTType.text], isTargeted: nil) { providers -> Bool in
                                     guard let provider = providers.first else { return false }
-                                    _ = provider.loadObject(ofClass: NSString.self) { object, _ in
+                                    let destinationID = place.id
+                                    provider.loadObject(ofClass: NSString.self) { object, _ in
                                         guard let sourceID = object as? String else { return }
-                                        DispatchQueue.main.async {
-                                            reorderPlaces(sourceID, before: place.id)
+                                        Task { @MainActor in
+                                            reorderPlaces(sourceID, before: destinationID)
                                             draggedPlaceID = nil
                                         }
                                     }
@@ -643,6 +644,12 @@ struct ContentView: View {
 
     private func sectionHeading(_ title: String, symbol: String) -> some View {
         Label(title, systemImage: symbol).font(.headline)
+    }
+
+    private func selectPlace(_ place: SavedWeatherPlace) {
+        withAnimation(.smooth(duration: 0.25)) {
+            selectedSection = .place(place.id)
+        }
     }
 
     private func selectCurrentLocation() {
