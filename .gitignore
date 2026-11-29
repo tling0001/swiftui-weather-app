@@ -14,3 +14,8 @@ xcuserdata/
 .build/
 .swiftpm/
 Package.resolved
+
+# Xcode build output
+build/
+DerivedData/
+*.xcresult
