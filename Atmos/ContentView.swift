@@ -13,6 +13,7 @@ struct ContentView: View {
     @State private var selectedWeatherDetail: String?
     @State private var draggedWeatherDetail: String?
     @State private var draggedPlaceID: String?
+    @State private var navigationResetID = UUID()
     @AppStorage("weatherDetailsOrder") private var weatherDetailsOrderJSON = "[]"
     @State private var errorMessage: String?
     @AppStorage("lastForecastUpdatedAt") private var lastUpdatedTimestamp = 0.0
@@ -175,6 +176,7 @@ struct ContentView: View {
                     .navigationTitle(weather?.name ?? "Weather")
                     .navigationBarTitleDisplayMode(.large)
             }
+            .id(navigationResetID)
         }
         .navigationSplitViewStyle(.balanced)
         .sheet(isPresented: Binding(get: { selectedWeatherDetail != nil }, set: { if !$0 { selectedWeatherDetail = nil } })) {
@@ -195,7 +197,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showingSearch) {
             CitySearchSheet { place in
-                selectedSection = .weather
+                navigationResetID = UUID()
                 Task {
                     await loadWeather(latitude: place.latitude, longitude: place.longitude, name: place.name, country: place.country ?? "")
                     let saved = SavedWeatherPlace(place)
@@ -224,16 +226,18 @@ struct ContentView: View {
                             hero(weather)
                             weatherBrief(weather)
                             if wide {
-                                HStack(alignment: .top, spacing: 18) {
+                                HStack(alignment: .top, spacing: 20) {
+                                    LazyVStack(spacing: 18) {
+                                        tabletForecastList(weather)
+                                    }
+                                    .frame(width: min(310, max(245, geometry.size.width * 0.30)))
                                     LazyVStack(spacing: 18) {
                                         hourlyCard(weather)
-                                        detailsGrid(weather, columns: 2)
+                                        detailsGrid(weather, columns: geometry.size.width >= 980 ? 3 : 2)
                                         radarCard(weather)
                                         AlertsListView(weather: weather)
                                     }
-                                    LazyVStack(spacing: 18) {
-                                        forecastCard(weather)
-                                    }
+                                    .frame(maxWidth: .infinity, alignment: .top)
                                 }
                             } else {
                                 hourlyCard(weather)
@@ -244,7 +248,7 @@ struct ContentView: View {
                             }
                             attribution
                         }
-                        .frame(maxWidth: 1040)
+                        .frame(maxWidth: 1240)
                         .frame(maxWidth: .infinity)
                         .padding(.horizontal, wide ? 28 : 18)
                         .padding(.top, 12)
@@ -263,6 +267,22 @@ struct ContentView: View {
             }
         }
         .background(WeatherBackdrop(isDay: weather?.current.isDay ?? true, code: weather?.current.weatherCode ?? 0).ignoresSafeArea())
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if let weather {
+                    Button {
+                        Task { await reload(weather) }
+                    } label: {
+                        if isLoading { ProgressView().controlSize(.small) }
+                        else { Image(systemName: "arrow.clockwise") }
+                    }
+                    .disabled(isLoading)
+                    .accessibilityLabel("Refresh forecast")
+                }
+                Button { locationManager.requestLocation() } label: { Image(systemName: "location.fill") }
+                    .accessibilityLabel("Use current location")
+            }
+        }
     }
 
     private func hero(_ weather: WeatherSnapshot) -> some View {
@@ -388,6 +408,44 @@ struct ContentView: View {
                 }
             }
             .contentMargins(.trailing, 2)
+        }
+        .contentCard()
+    }
+
+    private func tabletForecastList(_ weather: WeatherSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeading("10-day forecast", symbol: "calendar")
+            ForEach(Array(weather.daily.prefix(10))) { day in
+                HStack(spacing: 9) {
+                    Text(day.dayLabel == "Today" ? "Today" : String(day.dayLabel.prefix(3)))
+                        .font(.subheadline.weight(day.dayLabel == "Today" ? .semibold : .regular))
+                        .frame(width: 48, alignment: .leading)
+                    Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
+                        .symbolRenderingMode(.multicolor)
+                        .font(.system(size: 19))
+                        .frame(width: 26)
+                    if day.precipitationProbability > 0 {
+                        Text("\(day.precipitationProbability)%")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.cyan)
+                            .frame(width: 34, alignment: .leading)
+                    } else {
+                        Color.clear.frame(width: 34)
+                    }
+                    Spacer(minLength: 2)
+                    Text("\(Int(day.high.rounded()))°")
+                        .font(.subheadline.weight(.semibold))
+                        .monospacedDigit()
+                    Text("\(Int(day.low.rounded()))°")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+                .padding(.vertical, 5)
+                if day.id != weather.daily.prefix(10).last?.id {
+                    Divider().opacity(0.45)
+                }
+            }
         }
         .contentCard()
     }
@@ -613,6 +671,8 @@ struct ContentView: View {
                 LabeledContent("Minimum OS", value: "iOS 26")
             }
         }
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.large)
     }
 
     private var attribution: some View {
@@ -999,14 +1059,12 @@ private struct SavedCityRow: View {
     let temperatureUnit: TemperatureUnit
     let windUnit: WindUnit
     let precipitationUnit: PrecipitationUnit
-    let onSelect: () -> Void
     @State private var snapshot: WeatherSnapshot?
     @State private var failed = false
     private let service = WeatherService()
 
     var body: some View {
-        Button(action: onSelect) {
-            HStack(spacing: 12) {
+        HStack(spacing: 12) {
                 Image(systemName: snapshot.map { WeatherSymbol.symbol(for: $0.current.weatherCode, isDay: $0.current.isDay) } ?? "cloud.sun.fill")
                     .symbolRenderingMode(.multicolor)
                     .font(.system(size: 29))
@@ -1031,15 +1089,13 @@ private struct SavedCityRow: View {
                 } else {
                     ProgressView().controlSize(.small)
                 }
-            }
-            .padding(.horizontal, 13)
+        }
+        .padding(.horizontal, 13)
             .padding(.vertical, 13)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        }
-        .buttonStyle(.plain)
         .task(id: "\(place.id)-\(temperatureUnit.rawValue)-\(windUnit.rawValue)-\(precipitationUnit.rawValue)") {
             do {
                 snapshot = try await service.forecast(latitude: place.latitude, longitude: place.longitude,
