@@ -9,7 +9,8 @@ struct ContentView: View {
     @State private var showingSearch = false
     @State private var selectedSection: AtmosSection? = .weather
     @State private var errorMessage: String?
-    @State private var lastUpdatedAt: Date?
+    @AppStorage("lastForecastUpdatedAt") private var lastUpdatedTimestamp = 0.0
+    private var lastUpdatedAt: Date? { lastUpdatedTimestamp > 0 ? Date(timeIntervalSince1970: lastUpdatedTimestamp) : nil }
     @AppStorage("savedWeatherPlaces") private var savedPlacesJSON = "[]"
     @AppStorage("temperatureUnit") private var temperatureRaw = TemperatureUnit.fahrenheit.rawValue
     @AppStorage("windUnit") private var windRaw = WindUnit.mph.rawValue
@@ -118,6 +119,16 @@ struct ContentView: View {
                         ToolbarItemGroup(placement: .topBarTrailing) {
                             Button { showingSearch = true } label: { Image(systemName: "magnifyingglass") }
                                 .accessibilityLabel("Search places")
+                            if let weather {
+                                Button {
+                                    Task { await reload(weather) }
+                                } label: {
+                                    if isLoading { ProgressView().controlSize(.small) }
+                                    else { Image(systemName: "arrow.clockwise") }
+                                }
+                                .disabled(isLoading)
+                                .accessibilityLabel("Refresh forecast")
+                            }
                             Button { locationManager.requestLocation() } label: { Image(systemName: "location.fill") }
                                 .accessibilityLabel("Use current location")
                         }
@@ -252,7 +263,7 @@ struct ContentView: View {
             }
 
             HStack(alignment: .center, spacing: 8) {
-                Text("\(Int(weather.current.temperature.rounded()))°")
+                Text("\(Int(weather.current.temperature.rounded()))\(temperatureUnit.symbol)")
                     .font(.system(size: 104, weight: .thin, design: .rounded))
                     .contentTransition(.numericText())
                     .minimumScaleFactor(0.55)
@@ -313,61 +324,94 @@ struct ContentView: View {
     }
 
     private func hourlyCard(_ weather: WeatherSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            sectionHeading("Next 24 hours", symbol: "clock")
+        VStack(alignment: .leading, spacing: 16) {
+            sectionHeading("Hourly forecast", symbol: "clock")
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 18) {
-                    ForEach(weather.hourly) { hour in
-                        VStack(spacing: 10) {
-                            Text(hour.hourLabel).font(.caption).foregroundStyle(.secondary)
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(Array(weather.hourly.prefix(24).enumerated()), id: \.element.id) { index, hour in
+                        VStack(spacing: 11) {
+                            Text(index == 0 ? "NOW" : hour.hourLabel.uppercased())
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(index == 0 ? .primary : .secondary)
+                                .lineLimit(1)
                             Image(systemName: WeatherSymbol.symbol(for: hour.weatherCode))
-                                .symbolRenderingMode(.multicolor).font(.title2)
-                            Text("\(Int(hour.temperature.rounded()))°").font(.headline)
-                            Label("\(hour.precipitationProbability)%", systemImage: "drop.fill")
-                                .font(.caption2).foregroundStyle(.cyan)
+                                .symbolRenderingMode(.multicolor)
+                                .font(.system(size: 23))
+                                .frame(height: 28)
+                            Text("\(Int(hour.temperature.rounded()))\(temperatureUnit.symbol)")
+                                .font(.subheadline.weight(.semibold))
+                                .monospacedDigit()
+                            if hour.precipitationProbability > 0 {
+                                Label("\(hour.precipitationProbability)%", systemImage: "drop.fill")
+                                    .font(.caption2.weight(.medium))
+                                    .foregroundStyle(.cyan)
+                                    .lineLimit(1)
+                            } else {
+                                Text(" ")
+                                    .font(.caption2)
+                            }
                         }
-                        .frame(minWidth: 48)
+                        .frame(width: 58)
+                        .padding(.vertical, 4)
                     }
                 }
             }
+            .contentMargins(.trailing, 2)
         }
         .contentCard()
     }
 
     private func forecastCard(_ weather: WeatherSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+        let days = Array(weather.daily.prefix(10))
+        let rangeLow = days.map(\.low).min() ?? 0
+        let rangeHigh = days.map(\.high).max() ?? 1
+        let totalRange = max(rangeHigh - rangeLow, 1)
+
+        return VStack(alignment: .leading, spacing: 16) {
             sectionHeading("10-day forecast", symbol: "calendar")
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: 0) {
-                    ForEach(Array(weather.daily.prefix(10))) { day in
-                        VStack(spacing: 12) {
-                            Text(day.dayLabel)
-                                .font(.caption.weight(.semibold))
+                    ForEach(days) { day in
+                        VStack(spacing: 11) {
+                            Text(day.dayLabel == "Today" ? "TODAY" : String(day.dayLabel.prefix(3)).uppercased())
+                                .font(.caption2.weight(.semibold))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.75)
                             Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
                                 .symbolRenderingMode(.multicolor)
-                                .font(.title2)
-                                .frame(height: 30)
+                                .font(.system(size: 23))
+                                .frame(height: 28)
                             if day.precipitationProbability > 0 {
                                 Label("\(day.precipitationProbability)%", systemImage: "drop.fill")
-                                    .font(.caption2)
+                                    .font(.caption2.weight(.medium))
                                     .foregroundStyle(.cyan)
                                     .lineLimit(1)
                             } else {
-                                Text("—").font(.caption2).foregroundStyle(.tertiary)
+                                Text(" ")
+                                    .font(.caption2)
                             }
-                            Text("\(Int(day.high.rounded()))°")
+                            Text("\(Int(day.high.rounded()))\(temperatureUnit.symbol)")
                                 .font(.subheadline.weight(.semibold))
                                 .monospacedDigit()
-                            Text("\(Int(day.low.rounded()))°")
-                                .font(.subheadline)
+                            GeometryReader { geometry in
+                                let lower = (day.low - rangeLow) / totalRange
+                                let upper = (day.high - rangeLow) / totalRange
+                                ZStack(alignment: .bottom) {
+                                    Capsule().fill(.quaternary)
+                                    Capsule()
+                                        .fill(LinearGradient(colors: [.cyan, .orange], startPoint: .bottom, endPoint: .top))
+                                        .frame(height: max(7, geometry.size.height * (upper - lower)))
+                                        .offset(y: -geometry.size.height * lower)
+                                }
+                            }
+                            .frame(width: 5, height: 34)
+                            Text("\(Int(day.low.rounded()))\(temperatureUnit.symbol)")
+                                .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .monospacedDigit()
                         }
                         .frame(width: 66)
-                        .padding(.vertical, 10)
+                        .padding(.vertical, 6)
                     }
                 }
             }
@@ -471,7 +515,7 @@ struct ContentView: View {
                 temperatureUnit: temperatureUnit, windUnit: windUnit, precipitationUnit: precipitationUnit
             )
             withAnimation(.smooth(duration: 0.35)) { weather = snapshot }
-            lastUpdatedAt = .now
+            lastUpdatedTimestamp = Date.now.timeIntervalSince1970
             WidgetWeatherCache.save(snapshot)
             WidgetCenter.shared.reloadAllTimelines()
         } catch { errorMessage = error.localizedDescription }
