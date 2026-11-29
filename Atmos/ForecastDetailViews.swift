@@ -109,21 +109,108 @@ struct TenDayForecastView: View {
 
 struct RadarDetailView: View {
     let weather: WeatherSnapshot
+    @State private var catalog: RadarFrameCatalog?
+    @State private var selectedIndex = 0
+    @State private var isPlaying = false
+    @State private var loadError: String?
+
+    private var frames: [RadarFrame] { catalog?.frames ?? [] }
+    private var selectedFrame: RadarFrame? { frames.indices.contains(selectedIndex) ? frames[selectedIndex] : nil }
+
     var body: some View {
         ZStack(alignment: .bottom) {
-            RainRadarMap(coordinate: CLLocationCoordinate2D(latitude: weather.latitude, longitude: weather.longitude))
-                .ignoresSafeArea(edges: .bottom)
-            HStack(spacing: 12) {
-                Image(systemName: "dot.radiowaves.left.and.right").font(.title2)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Latest precipitation radar").font(.headline)
-                    Text("RainViewer · Pan and zoom to explore").font(.caption).foregroundStyle(.secondary)
+            RainRadarMap(
+                coordinate: CLLocationCoordinate2D(latitude: weather.latitude, longitude: weather.longitude),
+                framePath: selectedFrame?.path,
+                radarHost: catalog?.host ?? "https://tilecache.rainviewer.com"
+            )
+            .ignoresSafeArea(edges: .bottom)
+
+            VStack(spacing: 12) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(isPlaying ? "Radar playback" : "Precipitation radar")
+                            .font(.headline)
+                        Text(selectedFrame?.date.formatted(date: .omitted, time: .shortened) ?? "Loading radar frames…")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if !frames.isEmpty {
+                        Button {
+                            withAnimation(.snappy) { isPlaying.toggle() }
+                        } label: {
+                            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                .font(.headline)
+                                .frame(width: 42, height: 42)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(isPlaying ? "Pause radar animation" : "Play radar animation")
+                    }
                 }
-                Spacer()
-                Image(systemName: "location.north.fill").foregroundStyle(.secondary)
+
+                if frames.count > 1 {
+                    Slider(
+                        value: Binding(
+                            get: { Double(selectedIndex) },
+                            set: { value in
+                                selectedIndex = min(max(Int(value.rounded()), 0), frames.count - 1)
+                                isPlaying = false
+                            }
+                        ),
+                        in: 0...Double(frames.count - 1),
+                        step: 1
+                    )
+                    HStack {
+                        Text(frames.first?.date.formatted(date: .omitted, time: .shortened) ?? "")
+                        Spacer()
+                        Text("NOW")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .font(.caption2.monospacedDigit())
+                }
+
+                if let loadError {
+                    Text(loadError).font(.caption).foregroundStyle(.secondary)
+                }
+                HStack {
+                    Label("RainViewer", systemImage: "dot.radiowaves.left.and.right")
+                    Spacer()
+                    Text("Past and forecast frames").foregroundStyle(.secondary)
+                }
+                .font(.caption2)
             }
-            .padding(16).glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22)).padding()
+            .padding(16)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .padding()
         }
-        .navigationTitle("Radar").navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Radar")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await loadFrames() }
+        .task(id: isPlaying) {
+            guard isPlaying else { return }
+            while !Task.isCancelled && isPlaying && !frames.isEmpty {
+                try? await Task.sleep(for: .milliseconds(650))
+                guard !Task.isCancelled, isPlaying else { break }
+                withAnimation(.linear(duration: 0.25)) {
+                    selectedIndex = (selectedIndex + 1) % frames.count
+                }
+            }
+        }
+    }
+
+    @MainActor
+    private func loadFrames() async {
+        do {
+            let result = try await RadarFrameCatalog.fetch()
+            catalog = result
+            let now = Int(Date().timeIntervalSince1970)
+            selectedIndex = result.frames.lastIndex(where: { $0.time <= now }) ?? max(0, result.frames.count - 1)
+            loadError = nil
+        } catch {
+            loadError = "Radar frames are temporarily unavailable. Pull to try again."
+        }
     }
 }
