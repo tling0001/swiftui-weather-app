@@ -22,6 +22,9 @@ targets:
         INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Your location is used only to show local weather."
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
         CODE_SIGN_ENTITLEMENTS: Atmos/Atmos.entitlements
+    dependencies:
+      - target: AtmosWeatherWidget
+        embed: true
   AtmosWeatherWidget:
     type: app-extension
     platform: iOS
@@ -33,7 +36,3 @@ targets:
         INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
         SKIP_INSTALL: YES
         CODE_SIGN_ENTITLEMENTS: AtmosWeatherWidget/AtmosWeatherWidget.entitlements
-  Atmos:
-    dependencies:
-      - target: AtmosWeatherWidget
-        embed: true
