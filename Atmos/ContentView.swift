@@ -786,9 +786,8 @@ struct ContentView: View {
 
     @MainActor
     private func selectSearchPlace(_ place: GeocodingResult) async {
-        let loaded = await loadWeather(latitude: place.latitude, longitude: place.longitude,
+        await loadWeather(latitude: place.latitude, longitude: place.longitude,
             name: place.name, country: place.country ?? "")
-        guard loaded else { return }
         let saved = SavedWeatherPlace(place)
         if !savedPlaces.contains(saved) { save(savedPlaces + [saved]) }
         sidebarSearchQuery = ""
@@ -797,16 +796,11 @@ struct ContentView: View {
     }
 
     private func loadDefaultWeather() async {
-        isLoading = true
-        defer { isLoading = false }
-        do {
-            await loadWeather(latitude: 34.1808, longitude: -118.3090, name: "Burbank", country: "United States")
-            currentLocationWeather = weather
-        } catch { errorMessage = error.localizedDescription }
+        await loadWeather(latitude: 34.1808, longitude: -118.3090, name: "Burbank", country: "United States")
+        currentLocationWeather = weather
     }
 
-    @discardableResult
-    private func loadWeather(latitude: Double, longitude: Double, name: String, country: String = "") async -> Bool {
+    private func loadWeather(latitude: Double, longitude: Double, name: String, country: String = "") async {
         isLoading = true
         defer { isLoading = false }
         do {
@@ -814,15 +808,11 @@ struct ContentView: View {
                 latitude: latitude, longitude: longitude, placeName: name, country: country,
                 temperatureUnit: temperatureUnit, windUnit: windUnit, precipitationUnit: precipitationUnit
             )
-            withAnimation(.smooth(duration: 0.42)) { weather = snapshot }
+            withAnimation(.smooth(duration: 0.35)) { weather = snapshot }
             lastUpdatedTimestamp = Date.now.timeIntervalSince1970
             WidgetWeatherCache.save(snapshot)
             WidgetCenter.shared.reloadAllTimelines()
-            return true
-        } catch {
-            errorMessage = error.localizedDescription
-            return false
-        }
+        } catch { errorMessage = error.localizedDescription }
     }
 
     private func reload(_ snapshot: WeatherSnapshot) async {
