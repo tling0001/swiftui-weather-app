@@ -45,7 +45,7 @@ struct WeatherConditionSymbolStyle: ViewModifier {
         case 2:
             content
                 .symbolRenderingMode(.palette)
-                .foregroundStyle(cloudColor, .yellow)
+                .foregroundStyle(.yellow, cloudColor)
         case 51...67, 71...82, 85...86, 95...99:
             content
                 .symbolRenderingMode(.palette)
