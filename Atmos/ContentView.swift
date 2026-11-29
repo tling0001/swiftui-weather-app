@@ -197,16 +197,13 @@ struct ContentView: View {
                                             name: place.name, country: place.country)
                                     }
                                 } label: {
-                                    if draggedPlaceID == place.id {
-                                        SavedPlaceDropPlaceholder()
-                                    } else {
-                                        SavedCityRow(
-                                            place: place,
-                                            temperatureUnit: temperatureUnit,
-                                            windUnit: windUnit,
-                                            precipitationUnit: precipitationUnit
-                                        )
-                                    }
+                                    SavedCityRow(
+                                        place: place,
+                                        temperatureUnit: temperatureUnit,
+                                        windUnit: windUnit,
+                                        precipitationUnit: precipitationUnit
+                                    )
+                                    .opacity(draggedPlaceID == place.id ? 0.35 : 1)
                                 }
                                 .buttonStyle(.plain)
                                 .onDrag {
@@ -1261,9 +1258,7 @@ private struct SavedCityRow: View {
         .padding(.horizontal, 13)
         .padding(.vertical, 13)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .contentShape(Rectangle())
         .task(id: "\(place.id)-\(temperatureUnit.rawValue)-\(windUnit.rawValue)-\(precipitationUnit.rawValue)") {
             do {
                 snapshot = try await service.forecast(latitude: place.latitude, longitude: place.longitude,
