@@ -2,8 +2,6 @@ import Foundation
 import MapKit
 import SwiftUI
 
-import SwiftUI
-
 struct WeatherConditionSymbolStyle: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     let weatherCode: Int
