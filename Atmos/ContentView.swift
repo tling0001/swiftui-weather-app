@@ -1488,7 +1488,15 @@ private struct AlertDetailView: View {
     }
 
     private func formattedDate(_ value: String?) -> String? {
-        guard let value, let date = ISO8601DateFormatter().date(from: value) else { return nil }
+        guard let value else { return nil }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        var date = formatter.date(from: value)
+        if date == nil {
+            formatter.formatOptions = [.withInternetDateTime]
+            date = formatter.date(from: value)
+        }
+        guard let date else { return nil }
         return date.formatted(date: .complete, time: .shortened)
     }
 
