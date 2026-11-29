@@ -651,9 +651,7 @@ private struct SavedCityRow: View {
             .padding(.horizontal, 13)
             .padding(.vertical, 13)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .padding(.vertical, 5)
         .task(id: "\(place.id)-\(temperatureUnit.rawValue)-\(windUnit.rawValue)-\(precipitationUnit.rawValue)") {
             do {
                 snapshot = try await service.forecast(
