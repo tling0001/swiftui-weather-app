@@ -471,7 +471,7 @@ struct ContentView: View {
     }
 
     private var defaultWeatherDetailOrder: [String] {
-        ["PRECIPITATION", "WIND", "SUNRISE", "UV INDEX", "HUMIDITY", "SUNSET"]
+        ["PRECIPITATION", "WIND", "SUNRISE & SUNSET", "UV INDEX", "HUMIDITY"]
     }
 
     private var weatherDetailOrder: [String] {
@@ -533,8 +533,9 @@ struct ContentView: View {
             detail(title, value: precipitationLabel(weather.current.precipitation), symbol: "drop.fill", note: "Total rain for the day", palette: .peach, shape: .rounded)
         case "WIND":
             detail(title, value: "\(Int(weather.current.windSpeed.rounded())) \(windUnit == .mph ? "mph" : "km/h")", symbol: "wind", note: "From current direction", palette: .peach, shape: .circle)
-        case "SUNRISE":
-            detail(title, value: clockLabel(weather.current.sunrise), symbol: "sunrise.fill", note: "Sunrise & sunset", palette: .lavender, shape: .rounded)
+        case "SUNRISE & SUNSET":
+            detail(title, value: clockLabel(weather.current.sunrise), symbol: "sunrise.fill",
+                note: "Sunset · \(clockLabel(weather.current.sunset))", palette: .lavender, shape: .rounded)
         case "UV INDEX":
             detail(title, value: String(format: "%.0f", weather.current.uvIndex), symbol: "sun.max.fill", note: uvDescription(weather.current.uvIndex), palette: .lavender, shape: .scalloped)
         case "HUMIDITY":
@@ -564,6 +565,14 @@ struct ContentView: View {
             .padding(.horizontal, 4)
     }
 
+    private func metricTitle(_ title: String) -> String {
+        switch title {
+        case "UV INDEX": "UV index"
+        case "SUNRISE & SUNSET": "Sunrise & sunset"
+        default: title.capitalized
+        }
+    }
+
     private func detail(_ title: String, value: String, symbol: String, note: String,
                         palette: WeatherTilePalette, shape: WeatherTileShapeKind) -> some View {
         let tileShape = WeatherTileShape(kind: shape)
@@ -571,7 +580,7 @@ struct ContentView: View {
             selectedWeatherDetail = title
         } label: {
             VStack(alignment: .leading, spacing: 9) {
-                Label(title.capitalized, systemImage: symbol)
+                Label(metricTitle(title), systemImage: symbol)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.primary.opacity(0.78))
                     .lineLimit(1)
@@ -721,7 +730,7 @@ private struct WeatherDetailSheet: View {
         case "WIND": "\(Int(weather.current.windSpeed.rounded())) \(windUnit == .mph ? "mph" : "km/h")"
         case "HUMIDITY": "\(weather.current.humidity)%"
         case "PRECIPITATION": precipitationUnit == .inch ? String(format: "%.2f in", weather.current.precipitation) : String(format: "%.1f mm", weather.current.precipitation)
-        case "SUNRISE": formatTime(weather.current.sunrise)
+        case "SUNRISE & SUNSET": formatTime(weather.current.sunrise)
         default: formatTime(weather.current.sunset)
         }
     }
@@ -732,7 +741,7 @@ private struct WeatherDetailSheet: View {
         case "WIND": "wind"
         case "HUMIDITY": "humidity.fill"
         case "PRECIPITATION": "drop.fill"
-        case "SUNRISE": "sunrise.fill"
+        case "SUNRISE & SUNSET": "sunrise.fill"
         default: "sunset.fill"
         }
     }
@@ -743,7 +752,7 @@ private struct WeatherDetailSheet: View {
         case "WIND": "Wind speed at your location. Conditions can feel different when gusts are stronger."
         case "HUMIDITY": "Relative humidity shows how much moisture is in the air compared with the maximum it can hold."
         case "PRECIPITATION": "Precipitation expected through the day, with the hourly chance shown below."
-        case "SUNRISE": "Sunrise and sunset times for your current location."
+        case "SUNRISE & SUNSET": "Sunrise and sunset times for your current location."
         default: "The time the sun sets below the horizon at your current location."
         }
     }
@@ -790,7 +799,7 @@ private struct WeatherDetailSheet: View {
                                 in: RoundedRectangle(cornerRadius: 28, style: .continuous))
                     .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
 
-                    if title == "SUNRISE" || title == "SUNSET" {
+                    if title == "SUNRISE & SUNSET" {
                         HStack(spacing: 14) {
                             timePill("Sunrise", time: formatTime(weather.current.sunrise), symbol: "sunrise.fill")
                             timePill("Sunset", time: formatTime(weather.current.sunset), symbol: "sunset.fill")
@@ -858,7 +867,7 @@ private struct WeatherDetailSheet: View {
 private func detailPalette(_ title: String) -> [Color] {
     switch title {
     case "PRECIPITATION", "WIND": [Color.orange.opacity(0.20), Color.yellow.opacity(0.12)]
-    case "SUNRISE": [Color.purple.opacity(0.17), Color.pink.opacity(0.10)]
+    case "SUNRISE & SUNSET": [Color.purple.opacity(0.17), Color.pink.opacity(0.10)]
     case "UV INDEX": [Color.purple.opacity(0.18), Color.indigo.opacity(0.10)]
     case "HUMIDITY": [Color.mint.opacity(0.22), Color.cyan.opacity(0.10)]
     default: [Color.blue.opacity(0.18), Color.indigo.opacity(0.10)]
