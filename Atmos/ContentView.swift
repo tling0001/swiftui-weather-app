@@ -799,11 +799,11 @@ private struct WeatherDetailSheet: View {
                         VStack(alignment: .leading, spacing: 14) {
                             Text(chartTitle).font(.headline)
                             Chart {
-                                ForEach(Array(chartValues.enumerated()), id: \.offset) { index, item in
-                                    AreaMark(x: .value("Hour", index), y: .value("Value", item))
+                                ForEach(Array(chartValues.enumerated()), id: \.offset) { point in
+                                    AreaMark(x: .value("Hour", point.offset), y: .value("Value", point.element))
                                         .foregroundStyle(LinearGradient(colors: [.cyan.opacity(0.32), .cyan.opacity(0.02)], startPoint: .top, endPoint: .bottom))
                                         .interpolationMethod(.catmullRom)
-                                    LineMark(x: .value("Hour", index), y: .value("Value", item))
+                                    LineMark(x: .value("Hour", point.offset), y: .value("Value", point.element))
                                         .foregroundStyle(.cyan)
                                         .interpolationMethod(.catmullRom)
                                 }
