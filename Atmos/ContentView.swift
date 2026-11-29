@@ -272,10 +272,10 @@ struct ContentView: View {
                         .lineLimit(1)
                     Text(Date.now.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
                         .font(.subheadline)
-                        .foregroundStyle(.white.opacity(0.76))
+                        .foregroundStyle(weather.current.isDay ? Color.secondary : Color.white.opacity(0.76))
                     Text(lastUpdatedAt.map { "Updated \($0.formatted(date: .omitted, time: .shortened))" } ?? "Updating forecast…")
                         .font(.caption2)
-                        .foregroundStyle(.white.opacity(0.68))
+                        .foregroundStyle(weather.current.isDay ? Color.secondary : Color.white.opacity(0.68))
                 }
                 Spacer()
                 Button {
@@ -284,7 +284,7 @@ struct ContentView: View {
                     Image(systemName: isSaved(weather) ? "star.fill" : "star")
                         .font(.title3)
                         .frame(width: 42, height: 42)
-                        .background(.white.opacity(0.13), in: Circle())
+                        .glassEffect(.regular.interactive(), in: Circle())
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .buttonStyle(.plain)
@@ -315,11 +315,11 @@ struct ContentView: View {
                 Text("L: \(Int(weather.current.low.rounded()))°")
             }
             .font(.subheadline)
-            .foregroundStyle(.white.opacity(0.82))
+            .foregroundStyle(weather.current.isDay ? Color.secondary : Color.white.opacity(0.82))
             .lineLimit(1)
             .minimumScaleFactor(0.8)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(weather.current.isDay ? Color.primary : Color.white)
         .padding(.horizontal, 8)
         .padding(.top, 12)
         .padding(.bottom, 8)
@@ -527,7 +527,7 @@ struct ContentView: View {
 
     private var attribution: some View {
         Text("Weather data by Open-Meteo")
-            .font(.caption2).foregroundStyle(.white.opacity(0.68))
+            .font(.caption2).foregroundStyle(.secondary)
             .frame(maxWidth: .infinity).padding(.top, 4)
     }
 
@@ -822,9 +822,9 @@ private struct WeatherBackdrop: View {
     let code: Int
     private var colors: [Color] {
         if code >= 95 { return [Color(red: 0.16, green: 0.20, blue: 0.38), Color(red: 0.10, green: 0.12, blue: 0.25)] }
-        if code >= 61 { return [Color(red: 0.24, green: 0.38, blue: 0.54), Color(red: 0.12, green: 0.20, blue: 0.34)] }
+        if code >= 61 { return [Color(red: 0.72, green: 0.84, blue: 0.90), Color(red: 0.86, green: 0.92, blue: 0.95)] }
         if !isDay { return [Color(red: 0.10, green: 0.16, blue: 0.34), Color(red: 0.04, green: 0.08, blue: 0.19)] }
-        return [Color(red: 0.20, green: 0.48, blue: 0.72), Color(red: 0.34, green: 0.62, blue: 0.78), Color(red: 0.22, green: 0.38, blue: 0.57)]
+        return [Color(red: 0.72, green: 0.88, blue: 0.95), Color(red: 0.83, green: 0.93, blue: 0.97), Color(red: 0.91, green: 0.96, blue: 0.98)]
     }
     var body: some View {
         LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
