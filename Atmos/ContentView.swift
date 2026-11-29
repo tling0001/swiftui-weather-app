@@ -1163,15 +1163,21 @@ private struct WeatherDetailReorderDelegate: DropDelegate {
         guard let draggedItem, draggedItem != item,
               let from = order.firstIndex(of: draggedItem),
               let target = order.firstIndex(of: item) else { return }
+        // Move on hover, adjusting the insertion index after removal. This
+        // produces immediate slot-preview reflow rather than waiting for drop.
+        var updated = order
+        updated.remove(at: from)
+        let insertion = from < target ? target - 1 : target
+        updated.insert(draggedItem, at: max(0, min(insertion, updated.count)))
+        guard updated != order else { return }
         withAnimation(.interactiveSpring(response: 0.30, dampingFraction: 0.80)) {
-            let moving = order.remove(at: from)
-            order.insert(moving, at: min(target, order.count))
+            order = updated
         }
     }
     func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
     func performDrop(info: DropInfo) -> Bool { draggedItem = nil; return true }
+    func dropExited(info: DropInfo) { }
 }
-
 private struct SavedPlaceReorderDelegate: DropDelegate {
     let itemID: String
     @Binding var places: [SavedWeatherPlace]
