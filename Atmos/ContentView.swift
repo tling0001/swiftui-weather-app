@@ -54,7 +54,7 @@ struct ContentView: View {
         } detail: {
             NavigationStack {
                 dashboard
-                    .navigationTitle(weather?.name ?? "Weather")
+                    .navigationTitle("")
                     .navigationBarTitleDisplayMode(.large)
             }
             .id(navigationResetID)
@@ -307,7 +307,19 @@ struct ContentView: View {
                 ContentUnavailableView("Weather is ready when you are", systemImage: "cloud.sun", description: Text("Search for a city or use your current location to get started."))
             }
         }
-        .background(WeatherBackdrop(isDay: weather?.current.isDay ?? true, code: weather?.current.weatherCode ?? 0).ignoresSafeArea())
+        .background {
+            ZStack {
+                WeatherBackdrop(isDay: weather?.current.isDay ?? true, code: weather?.current.weatherCode ?? 0)
+                if colorScheme == .dark {
+                    LinearGradient(
+                        colors: [Color(red: 0.12, green: 0.20, blue: 0.43), Color(red: 0.17, green: 0.25, blue: 0.52), Color(red: 0.035, green: 0.045, blue: 0.09)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing
+                    )
+                    .opacity(0.88)
+                }
+            }
+            .ignoresSafeArea()
+        }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if let weather {
@@ -331,24 +343,21 @@ struct ContentView: View {
     }
 
     private func hero(_ weather: WeatherSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(spacing: 14) {
             HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
                     Text(weather.locationTitle)
                         .font(.title2.weight(.semibold))
                         .lineLimit(1)
-                    Text(Date.now.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
-                        .font(.subheadline)
-                        .foregroundStyle(weather.current.isDay ? Color.primary.opacity(0.78) : Color.white.opacity(0.88))
                     Text(lastUpdatedAt.map { "Updated \($0.formatted(date: .omitted, time: .shortened))" } ?? "Updating forecast…")
-                        .font(.caption2)
-                        .foregroundStyle(weather.current.isDay ? Color.primary.opacity(0.65) : Color.white.opacity(0.78))
+                        .font(.caption)
+                        .foregroundStyle(weather.current.isDay ? Color.primary.opacity(0.68) : Color.white.opacity(0.78))
                 }
                 Spacer(minLength: 0)
                 Button { toggleSaved(weather) } label: {
                     Image(systemName: isSaved(weather) ? "star.fill" : "star")
                         .font(.title3)
-                        .frame(width: 42, height: 42)
+                        .frame(width: 40, height: 40)
                         .glassEffect(.regular.interactive(), in: Circle())
                         .contentTransition(.symbolEffect(.replace))
                 }
@@ -356,50 +365,48 @@ struct ContentView: View {
                 .accessibilityLabel(isSaved(weather) ? "Remove from saved places" : "Save this place")
             }
 
-            HStack(alignment: .center, spacing: 8) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("\(Int(weather.current.temperature.rounded()))\(temperatureUnit.symbol)")
-                        .font(.system(size: 104, weight: .thin, design: .rounded))
-                        .contentTransition(.numericText())
-                        .minimumScaleFactor(0.55)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: false, vertical: true)
+            VStack(spacing: 2) {
+                HStack(spacing: 9) {
+                    Image(systemName: WeatherSymbol.symbol(for: weather.current.weatherCode, isDay: weather.current.isDay))
+                        .modifier(WeatherConditionSymbolStyle(weatherCode: weather.current.weatherCode))
+                        .font(.system(size: 29, weight: .regular))
+                        .accessibilityHidden(true)
                     Text(WeatherSymbol.description(for: weather.current.weatherCode))
-                        .font(.title3.weight(.medium))
-                        .padding(.top, -2)
+                        .font(.title2.weight(.medium))
                 }
-                Spacer(minLength: 0)
-                Image(systemName: WeatherSymbol.symbol(for: weather.current.weatherCode, isDay: weather.current.isDay))
-                    .modifier(WeatherConditionSymbolStyle(weatherCode: weather.current.weatherCode))
-                    .font(.system(size: 100, weight: .light))
-                    .symbolEffect(.breathe, options: .nonRepeating)
-                    .frame(width: 118, height: 116)
-                    .accessibilityHidden(true)
-            }
+                .padding(.bottom, 1)
 
-            HStack(alignment: .center, spacing: 0) {
-                heroConditionMetric("Feels like", value: "\(Int(weather.current.feelsLike.rounded()))°")
-                Spacer(minLength: 8)
-                heroConditionMetric("High", value: "\(Int(weather.current.high.rounded()))°")
-                Spacer(minLength: 8)
-                heroConditionMetric("Low", value: "\(Int(weather.current.low.rounded()))°")
+                Text("\(Int(weather.current.temperature.rounded()))°")
+                    .font(.system(size: 116, weight: .light, design: .rounded))
+                    .contentTransition(.numericText())
+                    .minimumScaleFactor(0.55)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .monospacedDigit()
+
+                Text("Feels like \(Int(weather.current.feelsLike.rounded()))°")
+                    .font(.title3)
+                    .foregroundStyle(weather.current.isDay ? Color.primary.opacity(0.78) : Color.white.opacity(0.82))
+                    .padding(.top, 2)
+
+                HStack(spacing: 9) {
+                    Text("High \(Int(weather.current.high.rounded()))°")
+                    Text("•").foregroundStyle(.secondary)
+                    Text("Low \(Int(weather.current.low.rounded()))°")
+                }
+                .font(.title3)
+                .foregroundStyle(weather.current.isDay ? Color.primary.opacity(0.78) : Color.white.opacity(0.82))
+                .padding(.top, 1)
             }
-            .padding(.top, 4)
-            .padding(.horizontal, 2)
+            .frame(maxWidth: .infinity)
+            .multilineTextAlignment(.center)
         }
         .foregroundStyle(weather.current.isDay ? Color.primary : Color.white)
         .padding(.horizontal, 8)
-        .padding(.top, 8)
-        .padding(.bottom, 8)
+        .padding(.top, 4)
+        .padding(.bottom, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
-    }
-
-    private func heroConditionMetric(_ title: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.subheadline.weight(.semibold)).monospacedDigit()
-        }
     }
 
     private func weatherBrief(_ weather: WeatherSnapshot) -> some View {
@@ -414,65 +421,77 @@ struct ContentView: View {
             message = "Conditions are expected to stay \(WeatherSymbol.description(for: weather.current.weatherCode).lowercased()) over the next few hours."
         }
 
-        return VStack(alignment: .leading, spacing: 8) {
-            Label("Weather Brief", systemImage: "sparkles")
-                .font(.subheadline.weight(.semibold))
+        return VStack(alignment: .leading, spacing: 13) {
+            HStack {
+                Label("Weather Brief", systemImage: "sparkles")
+                    .font(.headline)
+                Spacer()
+                Image(systemName: "chevron.down")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+            }
             Text(message)
-                .font(.subheadline)
+                .font(.body)
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(16)
+        .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(colorScheme == .dark ? Color.black : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 27, style: .continuous))
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
     }
 
     private func hourlyCard(_ weather: WeatherSnapshot) -> some View {
         NavigationLink {
             HourlyForecastView(weather: weather, temperatureUnit: temperatureUnit)
         } label: {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 15) {
                 HStack {
                     sectionHeading("Hourly forecast", symbol: "clock")
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.black.opacity(0.55))
+                        .foregroundStyle(.secondary)
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 0) {
                         ForEach(weather.hourly.prefix(24)) { hour in
-                            VStack(spacing: 11) {
-                                Text(hour.id == weather.hourly.first?.id ? "NOW" : hour.hourLabel.uppercased())
-                                    .font(.caption2.weight(.semibold))
-                                    .lineLimit(1)
-                                Image(systemName: WeatherSymbol.symbol(for: hour.weatherCode))
-                                    .modifier(WeatherConditionSymbolStyle(weatherCode: hour.weatherCode))
-                                    .font(.system(size: 23))
-                                    .frame(height: 28)
-                                Text("\(Int(hour.temperature.rounded()))\(temperatureUnit.symbol)")
+                            VStack(spacing: 10) {
+                                Text("\(Int(hour.temperature.rounded()))°")
                                     .font(.subheadline.weight(.semibold))
                                     .monospacedDigit()
+                                Image(systemName: WeatherSymbol.symbol(for: hour.weatherCode))
+                                    .modifier(WeatherConditionSymbolStyle(weatherCode: hour.weatherCode))
+                                    .font(.system(size: 25))
+                                    .frame(height: 29)
                                 if hour.precipitationProbability > 0 {
-                                    Label("\(hour.precipitationProbability)%", systemImage: "drop.fill")
-                                        .font(.caption2.weight(.medium))
-                                        .foregroundStyle(.black)
-                                        .lineLimit(1)
+                                    Text("\(hour.precipitationProbability)%")
+                                        .font(.caption.weight(.medium))
+                                        .foregroundStyle(.secondary)
                                 } else {
-                                    Text(" ").font(.caption2).foregroundStyle(.black)
+                                    Text("—")
+                                        .font(.caption)
+                                        .foregroundStyle(.tertiary)
                                 }
+                                Text(hour.id == weather.hourly.first?.id ? "Now" : hour.hourLabel)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
                             }
                             .frame(width: 58)
-                            .padding(.vertical, 4)
+                            .padding(.vertical, 3)
                         }
                     }
                 }
                 .contentMargins(.trailing, 2)
             }
-            .padding(18)
+            .padding(19)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .background(colorScheme == .dark ? Color.black : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 27, style: .continuous))
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
         }
         .buttonStyle(.plain)
     }
