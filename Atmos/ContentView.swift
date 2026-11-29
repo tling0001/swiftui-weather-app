@@ -724,6 +724,14 @@ private struct WeatherDetailSheet: View {
     let precipitationUnit: PrecipitationUnit
     @Environment(\.dismiss) private var dismiss
 
+    private var displayTitle: String {
+        switch title {
+        case "UV INDEX": "UV index"
+        case "SUNRISE & SUNSET": "Sunrise & sunset"
+        default: title.capitalized
+        }
+    }
+
     private var value: String {
         return switch title {
         case "UV INDEX": String(format: "%.0f", weather.current.uvIndex)
@@ -891,7 +899,7 @@ private struct WeatherDetailSheet: View {
                 }
                 .padding(18)
             }
-            .navigationTitle(title.capitalized)
+            .navigationTitle(displayTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
         }
