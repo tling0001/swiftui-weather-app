@@ -11,6 +11,7 @@ struct ContentView: View {
     @State private var isLoading = false
     @State private var showingSearch = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
     @State private var sidebarSearchQuery = ""
     @State private var sidebarSearchResults: [GeocodingResult] = []
     @State private var isSearchingSidebar = false
@@ -99,6 +100,11 @@ struct ContentView: View {
                             settingsView
                         } label: {
                             Image(systemName: "gearshape")
+                                .font(.system(size: 17, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .frame(width: 42, height: 42)
+                                .glassEffect(.regular.interactive(), in: Circle())
+                                .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Settings")
@@ -191,30 +197,29 @@ struct ContentView: View {
                                             name: place.name, country: place.country)
                                     }
                                 } label: {
-                                    SavedCityRow(
-                                        place: place,
-                                        temperatureUnit: temperatureUnit,
-                                        windUnit: windUnit,
-                                        precipitationUnit: precipitationUnit
-                                    )
+                                    if draggedPlaceID == place.id {
+                                        SavedPlaceDropPlaceholder()
+                                    } else {
+                                        SavedCityRow(
+                                            place: place,
+                                            temperatureUnit: temperatureUnit,
+                                            windUnit: windUnit,
+                                            precipitationUnit: precipitationUnit
+                                        )
+                                    }
                                 }
                                 .buttonStyle(.plain)
                                 .onDrag {
                                     draggedPlaceID = place.id
                                     return NSItemProvider(object: place.id as NSString)
+                                } preview: {
+                                    SavedPlaceDragPreview(place: place)
                                 }
-                                .onDrop(of: [UTType.text], isTargeted: nil) { providers -> Bool in
-                                    guard let provider = providers.first else { return false }
-                                    let destinationID = place.id
-                                    provider.loadObject(ofClass: NSString.self) { object, _ in
-                                        guard let sourceID = object as? String else { return }
-                                        Task { @MainActor in
-                                            reorderPlaces(sourceID, before: destinationID)
-                                            draggedPlaceID = nil
-                                        }
-                                    }
-                                    return true
-                                }
+                                .onDrop(of: [UTType.text], delegate: SavedPlaceReorderDelegate(
+                                    itemID: place.id,
+                                    places: Binding(get: { savedPlaces }, set: { save($0) }),
+                                    draggedPlaceID: $draggedPlaceID
+                                ))
                                 .contextMenu {
                                     Button(role: .destructive) { remove(place) } label: {
                                         Label("Remove location", systemImage: "trash")
@@ -580,6 +585,8 @@ struct ContentView: View {
                         .onDrag {
                             draggedWeatherDetail = title
                             return NSItemProvider(object: title as NSString)
+                        } preview: {
+                            weatherDetailTile(title, weather: weather, dragPreview: true)
                         }
                         .onDrop(of: [UTType.text], delegate: WeatherDetailReorderDelegate(
                             item: title,
@@ -590,28 +597,28 @@ struct ContentView: View {
                             }),
                             draggedItem: $draggedWeatherDetail
                         ))
-                        .zIndex(draggedWeatherDetail == title ? 1 : 0)
+                        .zIndex(draggedWeatherDetail == title ? -1 : 0)
                 }
             }
         }
     }
 
     @ViewBuilder
-    private func weatherDetailTile(_ title: String, weather: WeatherSnapshot) -> some View {
+    private func weatherDetailTile(_ title: String, weather: WeatherSnapshot, dragPreview: Bool = false) -> some View {
         switch title {
         case "PRECIPITATION":
-            detail(title, value: precipitationLabel(weather.current.precipitation), symbol: "drop.fill", note: "Current amount", palette: .peach, shape: .rounded)
+            detail(title, value: precipitationLabel(weather.current.precipitation), symbol: "drop.fill", note: "Current amount", palette: .peach, dragPreview: dragPreview)
         case "WIND":
-            detail(title, value: "\(Int(weather.current.windSpeed.rounded())) \(windUnit == .mph ? "mph" : "km/h")", symbol: "wind", note: "Current wind", palette: .peach, shape: .circle)
+            detail(title, value: "\(Int(weather.current.windSpeed.rounded())) \(windUnit == .mph ? "mph" : "km/h")", symbol: "wind", note: "Current wind", palette: .peach, dragPreview: dragPreview)
         case "SUNRISE & SUNSET":
             detail(title, value: clockLabel(weather.current.sunrise), symbol: "sunrise.fill",
-                note: "Sunset · \(clockLabel(weather.current.sunset))", palette: .lavender, shape: .rounded)
+                note: "Sunset · \(clockLabel(weather.current.sunset))", palette: .lavender, dragPreview: dragPreview)
         case "UV INDEX":
-            detail(title, value: String(format: "%.0f", weather.current.uvIndex), symbol: "sun.max.fill", note: uvDescription(weather.current.uvIndex), palette: .lavender, shape: .scalloped)
+            detail(title, value: String(format: "%.0f", weather.current.uvIndex), symbol: "sun.max.fill", note: uvDescription(weather.current.uvIndex), palette: .lavender, dragPreview: dragPreview)
         case "HUMIDITY":
-            detail(title, value: "\(weather.current.humidity)%", symbol: "humidity.fill", note: "Relative humidity", palette: .mint, shape: .rounded)
+            detail(title, value: "\(weather.current.humidity)%", symbol: "humidity.fill", note: "Relative humidity", palette: .mint, dragPreview: dragPreview)
         default:
-            detail(title, value: clockLabel(weather.current.sunset), symbol: "sunset.fill", note: "Sunset", palette: .blue, shape: .rounded)
+            detail(title, value: clockLabel(weather.current.sunset), symbol: "sunset.fill", note: "Sunset", palette: .blue, dragPreview: dragPreview)
         }
     }
 
@@ -643,37 +650,60 @@ struct ContentView: View {
         }
     }
 
+    @ViewBuilder
     private func detail(_ title: String, value: String, symbol: String, note: String,
-                        palette: WeatherTilePalette, shape: WeatherTileShapeKind) -> some View {
-        let tileShape = WeatherTileShape(kind: shape)
-        return Button {
-            selectedWeatherDetail = title
-        } label: {
-            VStack(alignment: .leading, spacing: 9) {
-                Label(metricTitle(title), systemImage: symbol)
+                        palette: WeatherTilePalette, dragPreview: Bool = false) -> some View {
+        let tileShape = RoundedRectangle(cornerRadius: 25, style: .continuous)
+        if draggedWeatherDetail == title && !dragPreview {
+            RoundedRectangle(cornerRadius: 25, style: .continuous)
+                .fill(.quaternary.opacity(0.18))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 25, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.22),
+                            style: StrokeStyle(lineWidth: 1.2, dash: [7, 6]))
+                }
+                .frame(maxWidth: .infinity, minHeight: 168, maxHeight: 168)
+                .accessibilityLabel("Empty space for moving \(metricTitle(title))")
+        } else {
+            Button {
+                if !dragPreview { selectedWeatherDetail = title }
+            } label: {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label {
+                        Text(metricTitle(title))
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: symbol)
+                    }
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.primary.opacity(0.78))
-                    .lineLimit(1)
-                Spacer(minLength: 2)
-                Text(value)
-                    .font(.system(size: 29, weight: .medium, design: .rounded))
-                    .monospacedDigit()
-                    .minimumScaleFactor(0.72)
-                    .lineLimit(1)
                     .foregroundStyle(.primary)
-                Text(note)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .labelStyle(.titleAndIcon)
+                    Spacer(minLength: 8)
+                    Text(value)
+                        .font(.system(size: 29, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .minimumScaleFactor(0.62)
+                        .lineLimit(1)
+                        .foregroundStyle(.primary)
+                        .contentTransition(.numericText())
+                    Text(note)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, minHeight: 168, maxHeight: 168, alignment: .leading)
+                .background(.regularMaterial, in: tileShape)
+                .overlay { tileShape.fill(palette.tint.opacity(colorScheme == .dark ? 0.16 : 0.10)) }
+                .glassEffect(.regular.interactive(), in: tileShape)
+                .overlay { tileShape.strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045), lineWidth: 0.8) }
+                .contentShape(tileShape)
             }
-            .padding(15)
-            .frame(maxWidth: .infinity, minHeight: 142, alignment: .leading)
-            .background(LinearGradient(colors: palette.colors, startPoint: .topLeading, endPoint: .bottomTrailing), in: tileShape)
-            .glassEffect(.regular.interactive(), in: tileShape)
-            .contentShape(tileShape)
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the detailed \(title.lowercased()) forecast")
         }
-        .buttonStyle(.plain)
-        .accessibilityHint("Opens the detailed \(title.lowercased()) forecast")
     }
 
     private var settingsView: some View {
@@ -1034,12 +1064,13 @@ private func detailPalette(_ title: String) -> [Color] {
 
 private enum WeatherTilePalette {
     case peach, lavender, mint, blue
-    var colors: [Color] {
-        return switch self {
-        case .peach: [Color(red: 1.0, green: 0.91, blue: 0.83), Color(red: 1.0, green: 0.96, blue: 0.90)]
-        case .lavender: [Color(red: 0.91, green: 0.90, blue: 1.0), Color(red: 0.97, green: 0.95, blue: 1.0)]
-        case .mint: [Color(red: 0.83, green: 0.96, blue: 0.88), Color(red: 0.92, green: 0.98, blue: 0.94)]
-        case .blue: [Color(red: 0.85, green: 0.92, blue: 1.0), Color(red: 0.94, green: 0.96, blue: 1.0)]
+
+    var tint: Color {
+        switch self {
+        case .peach: .orange
+        case .lavender: .purple
+        case .mint: .mint
+        case .blue: .blue
         }
     }
 }
@@ -1084,10 +1115,11 @@ private struct WeatherDetailReorderDelegate: DropDelegate {
 
     func dropEntered(info: DropInfo) {
         guard let draggedItem, draggedItem != item,
-              let from = order.firstIndex(of: draggedItem),
-              let to = order.firstIndex(of: item) else { return }
-        withAnimation(.interactiveSpring(response: 0.30, dampingFraction: 0.78)) {
-            order.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
+              let from = order.firstIndex(of: draggedItem) else { return }
+        withAnimation(.interactiveSpring(response: 0.32, dampingFraction: 0.76)) {
+            let moving = order.remove(at: from)
+            let destination = order.firstIndex(of: item) ?? order.endIndex
+            order.insert(moving, at: destination)
         }
     }
 
@@ -1096,6 +1128,63 @@ private struct WeatherDetailReorderDelegate: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         draggedItem = nil
         return true
+    }
+}
+
+private struct SavedPlaceReorderDelegate: DropDelegate {
+    let itemID: String
+    @Binding var places: [SavedWeatherPlace]
+    @Binding var draggedPlaceID: String?
+
+    func dropEntered(info: DropInfo) {
+        guard let draggedPlaceID, draggedPlaceID != itemID,
+              let from = places.firstIndex(where: { $0.id == draggedPlaceID }) else { return }
+        withAnimation(.interactiveSpring(response: 0.32, dampingFraction: 0.76)) {
+            let moving = places.remove(at: from)
+            let destination = places.firstIndex(where: { $0.id == itemID }) ?? places.endIndex
+            places.insert(moving, at: destination)
+        }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+    func performDrop(info: DropInfo) -> Bool {
+        draggedPlaceID = nil
+        return true
+    }
+}
+
+private struct SavedPlaceDropPlaceholder: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 24, style: .continuous)
+            .fill(.quaternary.opacity(0.16))
+            .overlay {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.20),
+                        style: StrokeStyle(lineWidth: 1.2, dash: [7, 6]))
+            }
+            .frame(maxWidth: .infinity, minHeight: 76, maxHeight: 76)
+    }
+}
+
+private struct SavedPlaceDragPreview: View {
+    let place: SavedWeatherPlace
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "mappin.and.ellipse")
+                .font(.title2)
+                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(place.name).font(.headline)
+                Text(place.country.isEmpty ? "Saved location" : place.country)
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 12)
+        }
+        .padding(16)
+        .frame(width: 280, alignment: .leading)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
 
