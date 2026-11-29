@@ -69,8 +69,8 @@ struct ContentView: View {
         .onChange(of: locationManager.coordinate?.latitude) { _, _ in
             guard let coordinate = locationManager.coordinate else { return }
             Task {
-                let loaded = await loadWeather(latitude: coordinate.latitude, longitude: coordinate.longitude, name: "My Location")
-                if loaded { currentLocationWeather = weather }
+                await loadWeather(latitude: coordinate.latitude, longitude: coordinate.longitude, name: "My Location")
+                currentLocationWeather = weather
             }
         }
         .sheet(isPresented: $showingSearch) {
@@ -114,11 +114,10 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 11) {
                         sidebarSectionTitle("CURRENT LOCATION", symbol: "location.circle")
                         if let currentLocationWeather {
-                            Button {
-                                withAnimation(.smooth(duration: 0.35)) {
+                            NavigationLink {
+                                dashboard.task {
                                     weather = currentLocationWeather
                                 }
-                                navigationResetID = UUID()
                             } label: {
                                 HStack(spacing: 13) {
                                     Image(systemName: WeatherSymbol.symbol(for: currentLocationWeather.current.weatherCode, isDay: currentLocationWeather.current.isDay))
@@ -145,8 +144,8 @@ struct ContentView: View {
                             }
                             .buttonStyle(.plain)
                         } else {
-                            Button {
-                                locationManager.requestLocation()
+                            NavigationLink {
+                                dashboard.task { locationManager.requestLocation() }
                             } label: {
                                 Label("Use current location", systemImage: "location.fill")
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -192,8 +191,11 @@ struct ContentView: View {
                                 .frame(minHeight: 150)
                         } else {
                             ForEach(savedPlaces) { place in
-                                Button {
-                                    Task { await selectSavedPlace(place) }
+                                NavigationLink {
+                                    dashboard.task {
+                                        await loadWeather(latitude: place.latitude, longitude: place.longitude,
+                                            name: place.name, country: place.country)
+                                    }
                                 } label: {
                                     if draggedPlaceID == place.id {
                                         SavedPlaceDropPlaceholder()
@@ -295,17 +297,6 @@ struct ContentView: View {
                     ProgressView()
                 } description: {
                     Text("Loading your local forecast")
-                }
-            } else if let errorMessage {
-                ContentUnavailableView {
-                    Label("Forecast unavailable", systemImage: "cloud.slash")
-                } description: {
-                    Text(errorMessage)
-                } actions: {
-                    Button("Try again") {
-                        Task { await loadDefaultWeather() }
-                    }
-                    .buttonStyle(.borderedProminent)
                 }
             } else {
                 ContentUnavailableView("Weather is ready when you are", systemImage: "cloud.sun", description: Text("Search for a city or use your current location to get started."))
@@ -806,17 +797,12 @@ struct ContentView: View {
     }
 
     private func loadDefaultWeather() async {
-        let loaded = await loadWeather(latitude: 34.1808, longitude: -118.3090,
-            name: "Burbank", country: "United States")
-        if loaded { currentLocationWeather = weather }
-    }
-
-    @MainActor
-    private func selectSavedPlace(_ place: SavedWeatherPlace) async {
-        let loaded = await loadWeather(latitude: place.latitude, longitude: place.longitude,
-            name: place.name, country: place.country)
-        guard loaded else { return }
-        navigationResetID = UUID()
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            await loadWeather(latitude: 34.1808, longitude: -118.3090, name: "Burbank", country: "United States")
+            currentLocationWeather = weather
+        } catch { errorMessage = error.localizedDescription }
     }
 
     @discardableResult
@@ -829,7 +815,6 @@ struct ContentView: View {
                 temperatureUnit: temperatureUnit, windUnit: windUnit, precipitationUnit: precipitationUnit
             )
             withAnimation(.smooth(duration: 0.42)) { weather = snapshot }
-            errorMessage = nil
             lastUpdatedTimestamp = Date.now.timeIntervalSince1970
             WidgetWeatherCache.save(snapshot)
             WidgetCenter.shared.reloadAllTimelines()
