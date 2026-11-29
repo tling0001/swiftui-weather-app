@@ -128,7 +128,7 @@ struct ContentView: View {
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(.white, .yellow.opacity(0.95))
                 .font(.system(size: 76, weight: .light))
-                .symbolEffect(. breathe, options: .nonRepeating)
+                .symbolEffect(.breathe, options: .nonRepeating)
                 .padding(.bottom, 4)
             Text("\(Int(weather.current.temperature.rounded()))°")
                 .font(.system(size: 92, weight: .thin, design: .rounded))
@@ -136,7 +136,7 @@ struct ContentView: View {
                 .minimumScaleFactor(0.7)
                 .lineLimit(1)
             Text(WeatherSymbol.description(for: weather.current.weatherCode))
-                .font(.title3.medium())
+                .font(.title3.weight(.medium))
             Text("H: \(Int(weather.current.high.rounded()))°  L: \(Int(weather.current.low.rounded()))°")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.white.opacity(0.78))
@@ -285,11 +285,7 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
         .padding(15)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(.white.opacity(0.13), lineWidth: 1)
-        }
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     private func roundButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
@@ -297,8 +293,7 @@ struct ContentView: View {
             Image(systemName: symbol)
                 .font(.body.weight(.semibold))
                 .frame(width: 44, height: 44)
-                .background(.regularMaterial, in: Circle())
-                .overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 1))
+                .glassEffect(.regular, in: Circle())
         }
         .tint(.white)
         .accessibilityLabel(label)
@@ -382,11 +377,7 @@ private extension View {
         self
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .strokeBorder(.white.opacity(0.14), lineWidth: 1)
-            }
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 }
 
