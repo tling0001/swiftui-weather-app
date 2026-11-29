@@ -413,9 +413,10 @@ struct ContentView: View {
     }
 
     private func tabletForecastList(_ weather: WeatherSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        let days = Array(weather.daily.prefix(10))
+        return VStack(alignment: .leading, spacing: 12) {
             sectionHeading("10-day forecast", symbol: "calendar")
-            ForEach(Array(weather.daily.prefix(10))) { day in
+            ForEach(days) { day in
                 HStack(spacing: 9) {
                     Text(day.dayLabel == "Today" ? "Today" : String(day.dayLabel.prefix(3)))
                         .font(.subheadline.weight(day.dayLabel == "Today" ? .semibold : .regular))
@@ -442,7 +443,7 @@ struct ContentView: View {
                         .monospacedDigit()
                 }
                 .padding(.vertical, 5)
-                if day.id != weather.daily.prefix(10).last?.id {
+                if day.id != days.last?.id {
                     Divider().opacity(0.45)
                 }
             }
@@ -1065,37 +1066,37 @@ private struct SavedCityRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-                Image(systemName: snapshot.map { WeatherSymbol.symbol(for: $0.current.weatherCode, isDay: $0.current.isDay) } ?? "cloud.sun.fill")
-                    .symbolRenderingMode(.multicolor)
-                    .font(.system(size: 29))
-                    .frame(width: 40, height: 42)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(place.name).font(.headline).foregroundStyle(.primary).lineLimit(1)
-                    Text(snapshot.map { WeatherSymbol.description(for: $0.current.weatherCode) } ??
-                         (failed ? "Forecast unavailable" : place.country.isEmpty ? "Saved location" : place.country))
-                        .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+            Image(systemName: snapshot.map { WeatherSymbol.symbol(for: $0.current.weatherCode, isDay: $0.current.isDay) } ?? "cloud.sun.fill")
+                .symbolRenderingMode(.multicolor)
+                .font(.system(size: 29))
+                .frame(width: 40, height: 42)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(place.name).font(.headline).foregroundStyle(.primary).lineLimit(1)
+                Text(snapshot.map { WeatherSymbol.description(for: $0.current.weatherCode) } ??
+                     (failed ? "Forecast unavailable" : place.country.isEmpty ? "Saved location" : place.country))
+                    .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if let snapshot {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text("\(Int(snapshot.current.temperature.rounded()))\(temperatureUnit.symbol)")
+                        .font(.system(size: 27, weight: .regular, design: .rounded))
+                        .monospacedDigit().foregroundStyle(.primary)
+                    Text("H: \(Int(snapshot.current.high.rounded()))°  L: \(Int(snapshot.current.low.rounded()))°")
+                        .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
                 }
-                Spacer(minLength: 4)
-                if let snapshot {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text("\(Int(snapshot.current.temperature.rounded()))\(temperatureUnit.symbol)")
-                            .font(.system(size: 27, weight: .regular, design: .rounded))
-                            .monospacedDigit().foregroundStyle(.primary)
-                        Text("H: \(Int(snapshot.current.high.rounded()))°  L: \(Int(snapshot.current.low.rounded()))°")
-                            .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
-                    }
-                } else if failed {
-                    Image(systemName: "wifi.slash").foregroundStyle(.tertiary)
-                } else {
-                    ProgressView().controlSize(.small)
-                }
+            } else if failed {
+                Image(systemName: "wifi.slash").foregroundStyle(.tertiary)
+            } else {
+                ProgressView().controlSize(.small)
+            }
         }
         .padding(.horizontal, 13)
-            .padding(.vertical, 13)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .padding(.vertical, 13)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .task(id: "\(place.id)-\(temperatureUnit.rawValue)-\(windUnit.rawValue)-\(precipitationUnit.rawValue)") {
             do {
                 snapshot = try await service.forecast(latitude: place.latitude, longitude: place.longitude,
