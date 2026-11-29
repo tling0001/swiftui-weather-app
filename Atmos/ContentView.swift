@@ -10,6 +10,11 @@ struct ContentView: View {
     @State private var currentLocationWeather: WeatherSnapshot?
     @State private var isLoading = false
     @State private var showingSearch = false
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State private var sidebarSearchQuery = ""
+    @State private var sidebarSearchResults: [GeocodingResult] = []
+    @State private var isSearchingSidebar = false
+    @State private var sidebarSearchError: String?
     @State private var selectedWeatherDetail: String?
     @State private var draggedWeatherDetail: String?
     @State private var draggedPlaceID: String?
@@ -35,6 +40,55 @@ struct ContentView: View {
 
     var body: some View {
         NavigationSplitView {
+            sidebarContent
+                .modifier(SidebarSearchPresentation(isEnabled: horizontalSizeClass == .regular, query: $sidebarSearchQuery))
+                .task(id: sidebarSearchQuery) {
+                    guard horizontalSizeClass == .regular else { return }
+                    await searchSidebarPlaces(sidebarSearchQuery)
+                }
+                .navigationSplitViewColumnWidth(min: 275, ideal: 320, max: 380)
+        } detail: {
+            NavigationStack {
+                dashboard
+                    .navigationTitle(weather?.name ?? "Weather")
+                    .navigationBarTitleDisplayMode(.large)
+            }
+            .id(navigationResetID)
+        }
+        .navigationSplitViewStyle(.balanced)
+        .sheet(isPresented: Binding(get: { selectedWeatherDetail != nil }, set: { if !$0 { selectedWeatherDetail = nil } })) {
+            if let selectedWeatherDetail, let weather {
+                WeatherDetailSheet(title: selectedWeatherDetail, weather: weather,
+                    windUnit: windUnit, precipitationUnit: precipitationUnit)
+            }
+        }
+        .task {
+            if weather == nil { await loadDefaultWeather() }
+        }
+        .onChange(of: locationManager.coordinate?.latitude) { _, _ in
+            guard let coordinate = locationManager.coordinate else { return }
+            Task {
+                await loadWeather(latitude: coordinate.latitude, longitude: coordinate.longitude, name: "My Location")
+                currentLocationWeather = weather
+            }
+        }
+        .sheet(isPresented: $showingSearch) {
+            CitySearchSheet { place in
+                await selectSearchPlace(place)
+            }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(.regularMaterial)
+        }
+        .alert("Weather unavailable", isPresented: Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) { errorMessage = nil }
+        } message: { Text(errorMessage ?? "Please try again.") }
+    }
+
+    private var sidebarContent: some View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 22) {
                     HStack(alignment: .center) {
@@ -56,11 +110,7 @@ struct ContentView: View {
                         if let currentLocationWeather {
                             NavigationLink {
                                 dashboard.task {
-                                    if let snapshot = currentLocationWeather {
-                                        weather = snapshot
-                                    } else {
-                                        locationManager.requestLocation()
-                                    }
+                                    weather = currentLocationWeather
                                 }
                             } label: {
                                 HStack(spacing: 13) {
@@ -100,6 +150,27 @@ struct ContentView: View {
                         }
                     }
 
+                    VStack(alignment: .leading, spacing: 11) {
+                        if horizontalSizeClass == .regular && !sidebarSearchQuery.isEmpty {
+                            HStack {
+                                sidebarSectionTitle("SEARCH RESULTS", symbol: "magnifyingglass")
+                                Spacer()
+                                if isSearchingSidebar { ProgressView().controlSize(.small) }
+                            }
+                            if let sidebarSearchError {
+                                ContentUnavailableView(sidebarSearchError, systemImage: "location.slash").frame(minHeight: 120)
+                            } else if sidebarSearchResults.isEmpty && !isSearchingSidebar {
+                                ContentUnavailableView("No places found", systemImage: "map",
+                                    description: Text("Try another city or ZIP code.")).frame(minHeight: 120)
+                            } else {
+                                ForEach(sidebarSearchResults) { place in
+                                    Button { Task { await selectSearchPlace(place) } } label: {
+                                        SearchPlaceRow(place: place)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        } else {
                     VStack(alignment: .leading, spacing: 11) {
                         HStack {
                             sidebarSectionTitle("SAVED LOCATIONS", symbol: "mappin.and.ellipse")
@@ -152,68 +223,28 @@ struct ContentView: View {
                             }
                         }
                     }
+                        }
+                    }
                 }
                 .padding(.horizontal, 14)
                 .padding(.bottom, 24)
             }
             .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
-                Button { showingSearch = true } label: {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 21, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .frame(width: 58, height: 58)
-                        .glassEffect(.regular.interactive(), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Search places")
-                .padding(.trailing, 20)
-                .padding(.bottom, 12)
-            }
-            .navigationSplitViewColumnWidth(min: 275, ideal: 320, max: 380)
-        } detail: {
-            NavigationStack {
-                dashboard
-                    .navigationTitle(weather?.name ?? "Weather")
-                    .navigationBarTitleDisplayMode(.large)
-            }
-            .id(navigationResetID)
-        }
-        .navigationSplitViewStyle(.balanced)
-        .sheet(isPresented: Binding(get: { selectedWeatherDetail != nil }, set: { if !$0 { selectedWeatherDetail = nil } })) {
-            if let selectedWeatherDetail, let weather {
-                WeatherDetailSheet(title: selectedWeatherDetail, weather: weather,
-                    windUnit: windUnit, precipitationUnit: precipitationUnit)
-            }
-        }
-        .task {
-            if weather == nil { await loadDefaultWeather() }
-        }
-        .onChange(of: locationManager.coordinate?.latitude) { _, _ in
-            guard let coordinate = locationManager.coordinate else { return }
-            Task {
-                await loadWeather(latitude: coordinate.latitude, longitude: coordinate.longitude, name: "My Location")
-                currentLocationWeather = weather
-            }
-        }
-        .sheet(isPresented: $showingSearch) {
-            CitySearchSheet { place in
-                navigationResetID = UUID()
-                Task {
-                    await loadWeather(latitude: place.latitude, longitude: place.longitude, name: place.name, country: place.country ?? "")
-                    let saved = SavedWeatherPlace(place)
-                    if !savedPlaces.contains(saved) { save(savedPlaces + [saved]) }
+                if horizontalSizeClass != .regular {
+                    Button { showingSearch = true } label: {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 21, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .frame(width: 58, height: 58)
+                            .glassEffect(.regular.interactive(), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Search places")
+                    .padding(.trailing, 20)
+                    .padding(.bottom, 12)
                 }
             }
-            .presentationDetents([.large])
-            .presentationDragIndicator(.visible)
-            .presentationBackground(.regularMaterial)
-        }
-        .alert("Weather unavailable", isPresented: Binding(
-            get: { errorMessage != nil },
-            set: { if !$0 { errorMessage = nil } }
-        )) {
-            Button("OK", role: .cancel) { errorMessage = nil }
-        } message: { Text(errorMessage ?? "Please try again.") }
+
     }
 
     private var dashboard: some View {
@@ -684,6 +715,39 @@ struct ContentView: View {
 
     private func sectionHeading(_ title: String, symbol: String) -> some View {
         Label(title, systemImage: symbol).font(.headline)
+    }
+
+    private func searchSidebarPlaces(_ query: String) async {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 2 else {
+            sidebarSearchResults = []
+            sidebarSearchError = nil
+            isSearchingSidebar = false
+            return
+        }
+        isSearchingSidebar = true
+        defer { isSearchingSidebar = false }
+        do {
+            let matches = try await service.searchPlaces(trimmed)
+            guard !Task.isCancelled, sidebarSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines) == trimmed else { return }
+            sidebarSearchResults = matches
+            sidebarSearchError = nil
+        } catch {
+            guard !Task.isCancelled else { return }
+            sidebarSearchError = error.localizedDescription
+            sidebarSearchResults = []
+        }
+    }
+
+    @MainActor
+    private func selectSearchPlace(_ place: GeocodingResult) async {
+        await loadWeather(latitude: place.latitude, longitude: place.longitude,
+            name: place.name, country: place.country ?? "")
+        let saved = SavedWeatherPlace(place)
+        if !savedPlaces.contains(saved) { save(savedPlaces + [saved]) }
+        sidebarSearchQuery = ""
+        sidebarSearchResults = []
+        navigationResetID = UUID()
     }
 
     private func loadDefaultWeather() async {
@@ -1186,8 +1250,45 @@ private struct AlertDetailView: View {
     }
 }
 
+private struct SidebarSearchPresentation: ViewModifier {
+    let isEnabled: Bool
+    @Binding var query: String
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content.searchable(text: $query, placement: .sidebar, prompt: "Search places")
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.words)
+        } else {
+            content
+        }
+    }
+}
+
+private struct SearchPlaceRow: View {
+    let place: GeocodingResult
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "mappin.and.ellipse")
+                .font(.system(size: 27)).foregroundStyle(.secondary).frame(width: 40, height: 42)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(place.name).font(.headline).foregroundStyle(.primary).lineLimit(1)
+                Text(place.subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            Image(systemName: "plus.circle").font(.title3).foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 13).padding(.vertical, 13)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
 private struct CitySearchSheet: View {
-    let onSelect: (GeocodingResult) -> Void
+    let onSelect: (GeocodingResult) async -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var results: [GeocodingResult] = []
@@ -1219,26 +1320,12 @@ private struct CitySearchSheet: View {
                     Section("Places") {
                         ForEach(results) { place in
                             Button {
-                                onSelect(place)
-                                dismiss()
-                            } label: {
-                                HStack(spacing: 13) {
-                                    Image(systemName: "mappin.and.ellipse")
-                                        .font(.title3)
-                                        .foregroundStyle(.secondary)
-                                        .frame(width: 38, height: 38)
-                                        .background(.quaternary, in: Circle())
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(place.name).font(.headline).foregroundStyle(.primary)
-                                        Text(place.subtitle).font(.subheadline).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "plus.circle.fill")
-                                        .font(.title3)
-                                        .foregroundStyle(.tint)
+                                Task {
+                                    await onSelect(place)
+                                    dismiss()
                                 }
-                                .padding(.vertical, 5)
-                                .contentShape(Rectangle())
+                            } label: {
+                                SearchPlaceRow(place: place)
                             }
                             .buttonStyle(.plain)
                         }
