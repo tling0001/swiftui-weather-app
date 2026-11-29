@@ -1,37 +1,37 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0.9" y2="1">
-      <stop offset="0" stop-color="#1678F5"/>
-      <stop offset="0.55" stop-color="#36B6FF"/>
-      <stop offset="1" stop-color="#B9E9FF"/>
-    </linearGradient>
-    <radialGradient id="sun" cx="38%" cy="30%" r="72%">
-      <stop offset="0" stop-color="#FFFDE0"/>
-      <stop offset="0.58" stop-color="#FFE76A"/>
-      <stop offset="1" stop-color="#FFAE35"/>
-    </radialGradient>
-    <linearGradient id="hillBack" x1="0" y1="0" x2="0.7" y2="1">
-      <stop offset="0" stop-color="#8EEA72"/>
-      <stop offset="1" stop-color="#25B96C"/>
-    </linearGradient>
-    <linearGradient id="hillFront" x1="0" y1="0" x2="0.4" y2="1">
-      <stop offset="0" stop-color="#48D879"/>
-      <stop offset="1" stop-color="#07965D"/>
-    </linearGradient>
-    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="28"/>
-    </filter>
-  </defs>
-  <rect width="1024" height="1024" fill="url(#sky)"/>
-  <circle cx="530" cy="405" r="290" fill="#FFE98B" opacity=".34" filter="url(#glow)"/>
-  <g fill="#FFD75A" opacity=".95">
-    <path d="M530 92l28 92h-56z"/><path d="M530 718l-28-92h56z"/>
-    <path d="M217 405l92-28v56z"/><path d="M843 405l-92 28v-56z"/>
-    <path d="M308 183l76 58-40 40z"/><path d="M752 627l-76-58 40-40z"/>
-    <path d="M752 183l-58 76-40-40z"/><path d="M308 627l58-76 40 40z"/>
-  </g>
-  <circle cx="530" cy="405" r="222" fill="url(#sun)"/>
-  <path d="M0 690C150 610 275 638 390 710c115 72 220 66 330-10 112-77 202-77 304-25v349H0z" fill="url(#hillBack)"/>
-  <path d="M0 790c166-111 310-97 447-15 128 77 251 75 376-5 78-50 143-62 201-45v299H0z" fill="url(#hillFront)"/>
-  <path d="M0 900c170-82 320-65 454 9 147 81 315 85 570-29v144H0z" fill="#087E55" opacity=".32"/>
+<defs>
+ <linearGradient id="sky" x1="0" y1="0" x2="0.85" y2="1"><stop stop-color="#0759D8"/><stop offset=".38" stop-color="#1688F4"/><stop offset=".72" stop-color="#49B7F7"/><stop offset="1" stop-color="#B7F0FF"/></linearGradient>
+ <radialGradient id="skyshine" cx="28%" cy="15%" r="90%"><stop stop-color="#8BD5FF" stop-opacity=".92"/><stop offset=".48" stop-color="#3C9BFA" stop-opacity=".12"/><stop offset="1" stop-color="#0059C8" stop-opacity="0"/></radialGradient>
+ <radialGradient id="sun" cx="35%" cy="22%" r="80%"><stop stop-color="#FFFDE2"/><stop offset=".22" stop-color="#FFF18A"/><stop offset=".62" stop-color="#FFC51D"/><stop offset="1" stop-color="#F89A00"/></radialGradient>
+ <radialGradient id="sunGlow"><stop stop-color="#FFE987" stop-opacity=".9"/><stop offset="1" stop-color="#FFD64B" stop-opacity="0"/></radialGradient>
+ <linearGradient id="cloud" x1=".15" y1="0" x2=".68" y2="1"><stop stop-color="#FFFFFF"/><stop offset=".28" stop-color="#F4FAFF"/><stop offset=".58" stop-color="#B9DDFB"/><stop offset=".82" stop-color="#75B8F3"/><stop offset="1" stop-color="#EAF8FF"/></linearGradient>
+ <linearGradient id="cloudShade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFFFFF" stop-opacity=".85"/><stop offset=".42" stop-color="#FFFFFF" stop-opacity=".08"/><stop offset="1" stop-color="#2479C8" stop-opacity=".34"/></linearGradient>
+ <linearGradient id="shine" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFFFFF" stop-opacity=".9"/><stop offset=".45" stop-color="#FFFFFF" stop-opacity=".12"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+ <filter id="blur"><feGaussianBlur stdDeviation="35"/></filter>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="20"/><feOffset dy="18"/><feComponentTransfer><feFuncA type="linear" slope=".28"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <filter id="cloudShadow" x="-25%" y="-25%" width="150%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="14"/><feOffset dy="13"/><feComponentTransfer><feFuncA type="linear" slope=".24"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <clipPath id="clip"><rect width="1024" height="1024" rx="210"/></clipPath>
+</defs>
+<g clip-path="url(#clip)">
+ <rect width="1024" height="1024" fill="url(#sky)"/>
+ <rect width="1024" height="1024" fill="url(#skyshine)"/>
+ <g opacity=".48" filter="url(#blur)" fill="#EAF9FF"><ellipse cx="160" cy="840" rx="210" ry="68"/><ellipse cx="780" cy="890" rx="300" ry="74"/><ellipse cx="900" cy="690" rx="105" ry="42"/></g>
+ <circle cx="635" cy="405" r="300" fill="url(#sunGlow)" filter="url(#blur)"/>
+ <g fill="#FFD95C" opacity=".72">
+  <path d="M635 115l28 94h-56z"/><path d="M635 710l-28-94h56z"/><path d="M345 405l94-28v56z"/><path d="M925 405l-94 28v-56z"/>
+  <path d="M430 200l68 67-40 40z"/><path d="M840 610l-68-67 40-40z"/><path d="M840 200l-68 67 40 40z"/><path d="M430 610l68-67-40-40z"/>
+ </g>
+ <circle cx="635" cy="405" r="216" fill="url(#sun)" filter="url(#shadow)"/>
+ <circle cx="565" cy="325" r="150" fill="url(#shine)" opacity=".35"/>
+ <path d="M-20 800c130-98 225-70 315-14 97 60 181 68 282 7 93-56 190-60 290 4 70 45 120 52 177 23v224H-20z" fill="#DDF6FF" opacity=".24"/>
+ <path d="M-20 887c122-87 205-57 296-4 104 61 188 64 290 14 120-59 221-51 318 12 61 40 100 45 160 20v120H-20z" fill="#F1FCFF" opacity=".35"/>
+ <g filter="url(#cloudShadow)">
+  <path d="M150 635c0-91 69-164 159-164 12-83 84-146 171-146 81 0 149 53 170 127 18-9 39-14 61-14 85 0 154 69 154 154 0 84-68 153-152 154H303c-85 0-153-54-153-111z" fill="url(#cloud)" stroke="#FFFFFF" stroke-opacity=".9" stroke-width="9"/>
+  <path d="M159 628c0-78 62-143 141-143 16-80 85-143 168-143 66 0 123 37 151 91-25-21-55-32-88-32-87 0-159 62-172 145-92 0-166 69-166 157 0 26 8 48 20 67-34-18-54-48-54-89z" fill="url(#cloudShade)" opacity=".75"/>
+  <path d="M226 526c25-23 55-36 91-39 21-80 88-133 166-133 49 0 92 19 123 52-37-19-78-20-113-9-55 16-89 56-102 107-75 0-129 40-155 93-18 36-18 77-2 113-31-25-49-61-49-102 0-31 13-61 41-82z" fill="#FFFFFF" opacity=".32"/>
+  <path d="M180 688c14 91 80 123 164 123h370c63 0 119-26 151-72-27 73-94 119-184 119H310c-94 0-160-53-160-132 0-14 2-27 6-38z" fill="#FFFFFF" opacity=".24"/>
+  <path d="M180 638c0-76 59-141 136-150" fill="none" stroke="#FFFFFF" stroke-opacity=".75" stroke-width="13" stroke-linecap="round"/>
+ </g>
+ <path d="M0 0h1024v1024H0z" fill="none" stroke="#FFFFFF" stroke-opacity=".22" stroke-width="12"/>
+</g>
 </svg>
