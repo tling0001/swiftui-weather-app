@@ -23,6 +23,7 @@ struct ContentView: View {
     @AppStorage("weatherDetailsOrder") private var weatherDetailsOrderJSON = "[]"
     @State private var errorMessage: String?
     @State private var suppressWeatherBrief = false
+    @State private var showingRadarDetails = false
     @AppStorage("lastForecastUpdatedAt") private var lastUpdatedTimestamp = 0.0
     private var lastUpdatedAt: Date? { lastUpdatedTimestamp > 0 ? Date(timeIntervalSince1970: lastUpdatedTimestamp) : nil }
     @AppStorage("savedWeatherPlaces") private var savedPlacesJSON = "[]"
@@ -54,6 +55,9 @@ struct ContentView: View {
                 dashboard
                     .navigationTitle(weather?.name ?? "Weather")
                     .navigationBarTitleDisplayMode(.large)
+                    .navigationDestination(isPresented: $showingRadarDetails) {
+                        if let weather { RadarDetailView(weather: weather) }
+                    }
             }
             .id(navigationResetID)
         }
@@ -664,14 +668,19 @@ struct ContentView: View {
 
     private func radarCard(_ weather: WeatherSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            NavigationLink { RadarDetailView(weather: weather) } label: { sectionHeading("Precipitation radar", symbol: "map").foregroundStyle(.primary) }
+            sectionHeading("Precipitation radar", symbol: "map")
+                .foregroundStyle(.primary)
             RainRadarMap(coordinate: CLLocationCoordinate2D(latitude: weather.latitude, longitude: weather.longitude))
                 .frame(maxWidth: .infinity, minHeight: 250, maxHeight: 300)
                 .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-            Text("Latest available radar imagery. Pan and zoom to explore nearby precipitation.")
+            Text("Tap the map for radar details. Pan and zoom to explore nearby precipitation.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .simultaneousGesture(TapGesture().onEnded { showingRadarDetails = true })
+        .accessibilityElement(children: .contain)
+        .accessibilityHint("Tap to open animated precipitation radar. The map can also be panned and zoomed.")
     }
 
     private func sidebarSectionTitle(_ title: String, symbol: String) -> some View {
@@ -1217,6 +1226,57 @@ private struct SidebarPlaceButtonStyle: ButtonStyle {
             .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .opacity(configuration.isPressed ? 0.72 : 1)
             .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
+    }
+}
+
+private struct WeatherAlertStatus: View {
+    let latitude: Double
+    let longitude: Double
+    @State private var alert: WeatherAlert?
+    private let service = WeatherAlertsService()
+
+    var body: some View {
+        if let alert {
+            HStack(spacing: 4) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.caption2)
+                Text(alert.event)
+                    .font(.caption.weight(.medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.red)
+            .task(id: "\\(latitude),\\(longitude)") {
+                await loadAlert()
+            }
+        } else {
+            Color.clear
+                .frame(height: 0)
+                .task(id: "\\(latitude),\\(longitude)") {
+                    await loadAlert()
+                }
+        }
+    }
+
+    @MainActor
+    private func loadAlert() async {
+        do {
+            let values = try await service.activeAlerts(latitude: latitude, longitude: longitude)
+            alert = values.sorted {
+                severityRank($0.severity) > severityRank($1.severity)
+            }.first
+        } catch {
+            alert = nil
+        }
+    }
+
+    private func severityRank(_ severity: String?) -> Int {
+        switch severity?.lowercased() {
+        case "extreme": 4
+        case "severe": 3
+        case "moderate": 2
+        case "minor": 1
+        default: 0
+        }
     }
 }
 
