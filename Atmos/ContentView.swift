@@ -450,33 +450,50 @@ struct ContentView: View {
 
     private func tabletForecastList(_ weather: WeatherSnapshot) -> some View {
         let days = Array(weather.daily.prefix(10))
+        let rangeLow = days.map(\.low).min() ?? 0
+        let rangeHigh = days.map(\.high).max() ?? 1
+        let totalRange = max(rangeHigh - rangeLow, 1)
+
         return VStack(alignment: .leading, spacing: 12) {
             sectionHeading("10-day forecast", symbol: "calendar")
             ForEach(days) { day in
-                HStack(spacing: 9) {
+                HStack(spacing: 6) {
                     Text(day.dayLabel == "Today" ? "Today" : String(day.dayLabel.prefix(3)))
                         .font(.subheadline.weight(day.dayLabel == "Today" ? .semibold : .regular))
-                        .frame(width: 48, alignment: .leading)
+                        .frame(width: 43, alignment: .leading)
                     Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
                         .symbolRenderingMode(.multicolor)
                         .font(.system(size: 19))
-                        .frame(width: 26)
+                        .frame(width: 22)
                     if day.precipitationProbability > 0 {
                         Text("\(day.precipitationProbability)%")
                             .font(.caption2.weight(.medium))
                             .foregroundStyle(.cyan)
-                            .frame(width: 34, alignment: .leading)
+                            .frame(width: 30, alignment: .leading)
                     } else {
-                        Color.clear.frame(width: 34)
+                        Color.clear.frame(width: 30)
                     }
-                    Spacer(minLength: 2)
+                    GeometryReader { geometry in
+                        let lower = (day.low - rangeLow) / totalRange
+                        let upper = (day.high - rangeLow) / totalRange
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(.quaternary)
+                            Capsule()
+                                .fill(LinearGradient(colors: [.cyan, .orange], startPoint: .leading, endPoint: .trailing))
+                                .frame(width: max(5, geometry.size.width * (upper - lower)))
+                                .offset(x: geometry.size.width * lower)
+                        }
+                    }
+                    .frame(width: 30, height: 5)
                     Text("\(Int(day.high.rounded()))°")
                         .font(.subheadline.weight(.semibold))
                         .monospacedDigit()
+                        .frame(width: 29, alignment: .trailing)
                     Text("\(Int(day.low.rounded()))°")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
+                        .frame(width: 27, alignment: .trailing)
                 }
                 .padding(.vertical, 5)
                 if day.id != days.last?.id {
