@@ -57,7 +57,7 @@ struct HourlyForecastView: View {
                             .foregroundStyle(.secondary)
                         HStack(alignment: .center, spacing: 14) {
                             Image(systemName: WeatherSymbol.symbol(for: selected.weatherCode))
-                                .symbolRenderingMode(.multicolor)
+                                .modifier(WeatherConditionSymbolStyle(weatherCode: selected.weatherCode))
                                 .font(.system(size: 54))
                             VStack(alignment: .leading, spacing: 3) {
                                 Text("\(Int(selected.temperature.rounded()))\(temperatureUnit.symbol)")
@@ -161,7 +161,7 @@ struct HourlyForecastView: View {
                                         .font(.subheadline.weight(.medium))
                                         .frame(width: 72, alignment: .leading)
                                     Image(systemName: WeatherSymbol.symbol(for: hour.weatherCode))
-                                        .symbolRenderingMode(.multicolor)
+                                        .modifier(WeatherConditionSymbolStyle(weatherCode: hour.weatherCode))
                                         .font(.title3)
                                         .frame(width: 30)
                                     VStack(alignment: .leading, spacing: 3) {
@@ -231,7 +231,7 @@ struct TenDayForecastView: View {
                             .foregroundStyle(.secondary)
                         HStack(spacing: 14) {
                             Image(systemName: WeatherSymbol.symbol(for: selectedDay.weatherCode))
-                                .symbolRenderingMode(.multicolor)
+                                .modifier(WeatherConditionSymbolStyle(weatherCode: selectedDay.weatherCode))
                                 .font(.system(size: 58))
                                 .frame(width: 72)
                             VStack(alignment: .leading, spacing: 4) {
@@ -283,7 +283,7 @@ struct TenDayForecastView: View {
                                             Text(day.dayLabel == "Today" ? "Today" : day.date.shortWeekday)
                                                 .font(.caption.weight(.semibold))
                                             Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
-                                                .symbolRenderingMode(.multicolor)
+                                                .modifier(WeatherConditionSymbolStyle(weatherCode: day.weatherCode))
                                                 .font(.title2)
                                                 .frame(height: 30)
                                             Text("\(Int(day.high.rounded()))°")
@@ -385,7 +385,7 @@ struct TenDayForecastView: View {
                                     }
                                     .frame(width: 84, alignment: .leading)
                                     Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
-                                        .symbolRenderingMode(.multicolor)
+                                        .modifier(WeatherConditionSymbolStyle(weatherCode: day.weatherCode))
                                         .frame(width: 28)
                                     Text("\(day.precipitationProbability)%")
                                         .font(.caption.weight(.medium))
