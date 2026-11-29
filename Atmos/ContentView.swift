@@ -1371,67 +1371,13 @@ private struct AlertsListView: View {
     private let service = WeatherAlertsService()
 
     private var hasPriorityAlert: Bool {
-        alerts.contains {
-            let severity = $0.severity?.lowercased()
-            return severity == "extreme" || severity == "severe"
-        }
+        alerts.contains { ["extreme", "severe"].contains(($0.severity ?? "").lowercased()) }
     }
 
     var body: some View {
         Group {
-            if isLoading && alerts.isEmpty {
-                HStack(spacing: 10) {
-                    ProgressView().controlSize(.small)
-                    Text("Checking active weather alerts…")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            } else if let errorMessage, alerts.isEmpty {
-                HStack(spacing: 10) {
-                    Image(systemName: "exclamationmark.triangle")
-                        .foregroundStyle(.secondary)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Weather alerts unavailable").font(.subheadline.weight(.semibold))
-                        Text(errorMessage).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                    }
-                    Spacer(minLength: 4)
-                    Button("Retry") { Task { await refresh() } }
-                        .font(.subheadline.weight(.semibold))
-                }
-                .padding(14)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            } else if alerts.isEmpty && debugVisible {
-                HStack(spacing: 10) {
-                    Image(systemName: "checkmark.shield")
-                        .foregroundStyle(.secondary)
-                    Text("No active weather alerts")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Check again") { Task { await refresh() } }
-                        .font(.caption.weight(.semibold))
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-            } else if !alerts.isEmpty {
+            if !alerts.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.red)
-                        Text("ACTIVE WEATHER ALERTS")
-                            .font(.caption.weight(.bold))
-                            .tracking(0.7)
-                        Spacer()
-                        Text("\(alerts.count)")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 4)
                     ForEach(alerts) { alert in
                         NavigationLink {
                             AlertDetailView(alert: alert)
@@ -1468,6 +1414,35 @@ private struct AlertsListView: View {
                     }
                 }
                 .transition(.move(edge: .top).combined(with: .opacity))
+            } else if isLoading {
+                HStack(spacing: 10) {
+                    ProgressView().controlSize(.small)
+                    Text("Checking active weather alerts…").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                }
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            } else if let errorMessage {
+                HStack(spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle").foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Weather alerts unavailable").font(.subheadline.weight(.semibold))
+                        Text(errorMessage).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                    Spacer(minLength: 4)
+                    Button("Retry") { Task { await refresh() } }.font(.subheadline.weight(.semibold))
+                }
+                .padding(14)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            } else if debugVisible {
+                HStack(spacing: 10) {
+                    Image(systemName: "checkmark.shield").foregroundStyle(.secondary)
+                    Text("No active weather alerts").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Check again") { Task { await refresh() } }.font(.caption.weight(.semibold))
+                }
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
         }
         .task(id: "\\(weather.latitude),\\(weather.longitude)") { await refresh() }
@@ -1487,12 +1462,13 @@ private struct AlertsListView: View {
         isLoading = true
         defer { isLoading = false }
         do {
-            alerts = try await service.activeAlerts(latitude: weather.latitude, longitude: weather.longitude)
+            let fetched = try await service.activeAlerts(latitude: weather.latitude, longitude: weather.longitude)
+            alerts = fetched
             errorMessage = nil
             onPriorityAlertChange(hasPriorityAlert)
         } catch {
-            alerts = []
             errorMessage = error.localizedDescription
+            alerts = []
             onPriorityAlertChange(false)
         }
     }
