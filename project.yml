@@ -1,0 +1,38 @@
+name: Atmos
+options:
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  bundleIdPrefix: com.tling0001
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  Atmos:
+    type: application
+    platform: iOS
+    sources:
+      - path: Atmos
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tling0001.Atmos
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Your location is used only to show local weather."
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        CODE_SIGN_ENTITLEMENTS: Atmos/Atmos.entitlements
+  AtmosWeatherWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: AtmosWeatherWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.tling0001.Atmos.WeatherWidget
+        INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        SKIP_INSTALL: YES
+        CODE_SIGN_ENTITLEMENTS: AtmosWeatherWidget/AtmosWeatherWidget.entitlements
+    dependencies:
+      - target: Atmos
+        embed: false
