@@ -330,9 +330,9 @@ struct ContentView: View {
     }
 
     private func hero(_ weather: WeatherSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(weather.locationTitle)
                         .font(.title2.weight(.semibold))
                         .lineLimit(1)
@@ -344,9 +344,7 @@ struct ContentView: View {
                         .foregroundStyle(weather.current.isDay ? Color.primary.opacity(0.78) : Color.white.opacity(0.84))
                 }
                 Spacer()
-                Button {
-                    toggleSaved(weather)
-                } label: {
+                Button { toggleSaved(weather) } label: {
                     Image(systemName: isSaved(weather) ? "star.fill" : "star")
                         .font(.title3)
                         .frame(width: 42, height: 42)
@@ -357,32 +355,32 @@ struct ContentView: View {
                 .accessibilityLabel(isSaved(weather) ? "Remove from saved places" : "Save this place")
             }
 
-            HStack(alignment: .center, spacing: 8) {
-                Text("\(Int(weather.current.temperature.rounded()))\(temperatureUnit.symbol)")
-                    .font(.system(size: 104, weight: .thin, design: .rounded))
-                    .contentTransition(.numericText())
-                    .minimumScaleFactor(0.55)
-                    .lineLimit(1)
-                    .layoutPriority(1)
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(Int(weather.current.temperature.rounded()))\(temperatureUnit.symbol)")
+                        .font(.system(size: 96, weight: .thin, design: .rounded))
+                        .contentTransition(.numericText())
+                        .minimumScaleFactor(0.55)
+                        .lineLimit(1)
+                    Text(WeatherSymbol.description(for: weather.current.weatherCode))
+                        .font(.title3.weight(.medium))
+                }
                 Spacer(minLength: 0)
                 Image(systemName: WeatherSymbol.symbol(for: weather.current.weatherCode, isDay: weather.current.isDay))
                     .modifier(WeatherConditionSymbolStyle(weatherCode: weather.current.weatherCode))
-                    .font(.system(size: 82, weight: .light))
+                    .font(.system(size: 86, weight: .light))
                     .symbolEffect(.breathe, options: .nonRepeating)
-                    .frame(width: 112, height: 104)
+                    .frame(width: 108, height: 100)
             }
 
-            Text(WeatherSymbol.description(for: weather.current.weatherCode))
-                .font(.title3.weight(.semibold))
-            HStack(spacing: 12) {
-                Label("Feels like \(Int(weather.current.feelsLike.rounded()))°", systemImage: "thermometer.medium")
-                Text("H: \(Int(weather.current.high.rounded()))°")
-                Text("L: \(Int(weather.current.low.rounded()))°")
+            HStack(spacing: 0) {
+                heroConditionMetric("Feels like", value: "\(Int(weather.current.feelsLike.rounded()))°")
+                Spacer(minLength: 8)
+                heroConditionMetric("High", value: "\(Int(weather.current.high.rounded()))°")
+                Spacer(minLength: 8)
+                heroConditionMetric("Low", value: "\(Int(weather.current.low.rounded()))°")
             }
-            .font(.subheadline)
-            .foregroundStyle(weather.current.isDay ? Color.primary.opacity(0.78) : Color.white.opacity(0.90))
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
+            .padding(.top, 3)
         }
         .foregroundStyle(weather.current.isDay ? Color.primary : Color.white)
         .padding(.horizontal, 8)
@@ -390,6 +388,13 @@ struct ContentView: View {
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
+    }
+
+    private func heroConditionMetric(_ title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.subheadline.weight(.semibold)).monospacedDigit()
+        }
     }
 
     private func weatherBrief(_ weather: WeatherSnapshot) -> some View {
@@ -1382,6 +1387,20 @@ private struct AlertsListView: View {
                 }
                 .padding(14)
                 .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            } else if alerts.isEmpty {
+                HStack(spacing: 10) {
+                    Image(systemName: "checkmark.shield")
+                        .foregroundStyle(.secondary)
+                    Text("No active weather alerts")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Check again") { Task { await refresh() } }
+                        .font(.caption.weight(.semibold))
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             } else if !alerts.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 8) {
