@@ -359,7 +359,7 @@ struct ContentView: View {
                 Spacer(minLength: 0)
                 Image(systemName: WeatherSymbol.symbol(for: weather.current.weatherCode, isDay: weather.current.isDay))
                     .symbolRenderingMode(.palette)
-                    .foregroundStyle(.white, .yellow)
+                    .foregroundStyle(weather.current.isDay ? Color(red: 0.36, green: 0.48, blue: 0.58) : Color.white, .yellow)
                     .font(.system(size: 82, weight: .light))
                     .symbolEffect(.breathe, options: .nonRepeating)
                     .frame(width: 112, height: 104)
