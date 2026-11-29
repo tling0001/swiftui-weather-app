@@ -419,14 +419,12 @@ struct ContentView: View {
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.black.opacity(0.55))
                 }
-                .foregroundStyle(.black)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 0) {
                         ForEach(weather.hourly.prefix(24)) { hour in
                             VStack(spacing: 11) {
                                 Text(hour.id == weather.hourly.first?.id ? "NOW" : hour.hourLabel.uppercased())
                                     .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.black)
                                     .lineLimit(1)
                                 Image(systemName: WeatherSymbol.symbol(for: hour.weatherCode))
                                     .symbolRenderingMode(.multicolor)
@@ -434,7 +432,6 @@ struct ContentView: View {
                                     .frame(height: 28)
                                 Text("\(Int(hour.temperature.rounded()))\(temperatureUnit.symbol)")
                                     .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.black)
                                     .monospacedDigit()
                                 if hour.precipitationProbability > 0 {
                                     Label("\(hour.precipitationProbability)%", systemImage: "drop.fill")
