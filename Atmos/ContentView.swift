@@ -54,7 +54,7 @@ struct ContentView: View {
                                 Spacer(minLength: 4)
                                 if place.id == currentPlaceID, let weather {
                                     Text("\(Int(weather.current.temperature.rounded()))\(temperatureUnit.symbol)")
-                                        .font(.title3.weight(.medium).rounded())
+                                        .font(.system(.title3, design: .rounded, weight: .medium))
                                         .monospacedDigit()
                                 } else {
                                     Image(systemName: "chevron.right")
