@@ -83,13 +83,17 @@ struct HourlyForecastView: View {
             }
         }
         .chartXAxis(.hidden)
+        .chartPlotStyle { plot in
+            plot.clipped()
+        }
         .frame(height: 150)
+        .clipped()
     }
 
     private func precipitationMark(for hour: HourlyForecast) -> some ChartContent {
         let barColor: Color = hour.precipitationProbability >= 50 ? .blue : .cyan
         return BarMark(
-            x: .value("Time", hour.hourLabel),
+            x: .value("Time", hour.id),
             y: .value("Chance", hour.precipitationProbability),
             width: .ratio(0.72)
         )
