@@ -760,7 +760,6 @@ struct ContentView: View {
                 .foregroundStyle(.secondary)
         }
         .padding(14)
-        .background(weatherCardTint(weather), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .accessibilityElement(children: .contain)
@@ -858,7 +857,7 @@ struct ContentView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background { AtmosPageBackground(isDark: locationColorScheme == .dark) }
+        .background { AtmosPageBackground(isDark: appColorScheme == .dark) }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.large)
     }
