@@ -158,7 +158,7 @@ struct ContentView: View {
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 15)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(colorScheme == .dark ? Color(red: 0.035, green: 0.055, blue: 0.16) : Color.clear,
+                                .background(appColorScheme == .dark ? Color(red: 0.035, green: 0.055, blue: 0.16) : Color.clear,
                                             in: RoundedRectangle(cornerRadius: 25, style: .continuous))
                                 .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 25, style: .continuous))
                                 .contentShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
@@ -254,7 +254,7 @@ struct ContentView: View {
             }
             .background {
                 LinearGradient(
-                    colors: colorScheme == .dark
+                    colors: appColorScheme == .dark
                         ? [Color(red: 0.025, green: 0.035, blue: 0.12), Color(red: 0.055, green: 0.075, blue: 0.22)]
                         : [Color(red: 0.80, green: 0.88, blue: 0.97), Color(red: 0.91, green: 0.94, blue: 0.99)],
                     startPoint: .top, endPoint: .bottom
