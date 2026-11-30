@@ -12,7 +12,7 @@
  <filter id="cloudShadow" x="-25%" y="-25%" width="150%" height="160%"><feGaussianBlur in="SourceAlpha" stdDeviation="14"/><feOffset dy="13"/><feComponentTransfer><feFuncA type="linear" slope=".24"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
  <clipPath id="clip"><rect width="1024" height="1024" rx="210"/></clipPath>
 </defs>
-<g clip-path="url(#clip)">
+<g>
  <rect width="1024" height="1024" fill="url(#sky)"/>
  <rect width="1024" height="1024" fill="url(#skyshine)"/>
  <g opacity=".48" filter="url(#blur)" fill="#EAF9FF"><ellipse cx="160" cy="840" rx="210" ry="68"/><ellipse cx="780" cy="890" rx="300" ry="74"/><ellipse cx="900" cy="690" rx="105" ry="42"/></g>
