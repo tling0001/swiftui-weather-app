@@ -390,10 +390,6 @@ struct ContentView: View {
         AtmosWeatherTheme.isDark(weather)
     }
 
-    private func weatherCardTint(_ weather: WeatherSnapshot) -> Color {
-        .clear
-    }
-
     private func hero(_ weather: WeatherSnapshot) -> some View {
         VStack(spacing: 14) {
             HStack(alignment: .center, spacing: 12) {
@@ -1249,7 +1245,7 @@ private struct WeatherDetailSheet: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     private func formatTime(_ value: String) -> String {
@@ -1650,7 +1646,7 @@ private struct AlertDetailView: View {
                         Text(alert.urgency ?? "Active")
                             .font(.caption.weight(.semibold))
                             .padding(.horizontal, 10).padding(.vertical, 6)
-                            .background(.thinMaterial, in: Capsule())
+                            .glassEffect(.clear, in: Capsule())
                     }
                     .foregroundStyle(severityColor)
                     Text(alert.event).font(.title2.weight(.bold)).foregroundStyle(.primary)
