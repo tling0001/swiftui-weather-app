@@ -23,7 +23,6 @@ struct ContentView: View {
     @AppStorage("weatherDetailsOrder") private var weatherDetailsOrderJSON = "[]"
     @State private var errorMessage: String?
     @State private var suppressWeatherBrief = false
-    @AppStorage("alertsDebugVisible") private var alertsDebugVisible = false
     @State private var showingRadarDetails = false
     @AppStorage("lastForecastUpdatedAt") private var lastUpdatedTimestamp = 0.0
     private var lastUpdatedAt: Date? { lastUpdatedTimestamp > 0 ? Date(timeIntervalSince1970: lastUpdatedTimestamp) : nil }
@@ -272,7 +271,7 @@ struct ContentView: View {
                     ScrollView(showsIndicators: false) {
                         LazyVStack(spacing: 20) {
                             hero(weather)
-                            AlertsListView(weather: weather, debugVisible: alertsDebugVisible) { hasPriorityAlert in
+                            AlertsListView(weather: weather) { hasPriorityAlert in
                                 withAnimation(.snappy(duration: 0.25)) {
                                     suppressWeatherBrief = hasPriorityAlert
                                 }
@@ -320,7 +319,9 @@ struct ContentView: View {
         .background {
             ZStack {
                 WeatherBackdrop(isDay: weather?.current.isDay ?? true, code: weather?.current.weatherCode ?? 0)
-                if colorScheme == .dark {
+                // The weather scene itself determines whether the canvas is light or dark.
+                // Card surfaces use the same rule so their contrast stays consistent.
+                if let weather, hasDarkWeatherCanvas(weather) {
                     LinearGradient(
                         colors: [Color(red: 0.12, green: 0.20, blue: 0.43), Color(red: 0.17, green: 0.25, blue: 0.52), Color(red: 0.035, green: 0.045, blue: 0.09)],
                         startPoint: .topLeading, endPoint: .bottomTrailing
@@ -369,7 +370,7 @@ struct ContentView: View {
                         .lineLimit(1)
                     Text(lastUpdatedAt.map { "Updated \($0.formatted(date: .omitted, time: .shortened))" } ?? "Updating forecast…")
                         .font(.caption)
-                        .foregroundStyle(weather.current.isDay ? Color.primary.opacity(0.68) : Color.white.opacity(0.78))
+                        .foregroundStyle(hasDarkWeatherCanvas(weather) ? Color.white.opacity(0.78) : Color.primary.opacity(0.68))
                 }
                 Spacer(minLength: 0)
                 Button { toggleSaved(weather) } label: {
@@ -404,7 +405,7 @@ struct ContentView: View {
 
                 Text("Feels like \(Int(weather.current.feelsLike.rounded()))°")
                     .font(.title3)
-                    .foregroundStyle(weather.current.isDay ? Color.primary.opacity(0.78) : Color.white.opacity(0.82))
+                    .foregroundStyle(hasDarkWeatherCanvas(weather) ? Color.white.opacity(0.82) : Color.primary.opacity(0.78))
                     .padding(.top, 2)
 
                 HStack(spacing: 9) {
@@ -419,7 +420,7 @@ struct ContentView: View {
             .frame(maxWidth: .infinity)
             .multilineTextAlignment(.center)
         }
-        .foregroundStyle(weather.current.isDay ? Color.primary : Color.white)
+        .foregroundStyle(hasDarkWeatherCanvas(weather) ? Color.white : Color.primary)
         .padding(.horizontal, 8)
         .padding(.top, 4)
         .padding(.bottom, 6)
@@ -822,8 +823,7 @@ struct ContentView: View {
                 .pickerStyle(.inline)
             }
             Section("Advanced") {
-                Toggle("Show alert status when no alerts", isOn: $alertsDebugVisible)
-                Text("Displays the no-alert placeholder for troubleshooting. Normally the alert section stays hidden when no alerts are active.")
+                Text("Active weather alerts are checked automatically and shown here whenever the National Weather Service reports them. The no-alert status remains visible when there are none.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section("About Atmos") {
@@ -1429,7 +1429,6 @@ private struct SavedCityRow: View {
 private struct AlertsListView: View {
     @Environment(\.colorScheme) private var colorScheme
     let weather: WeatherSnapshot
-    var debugVisible: Bool = false
     var onPriorityAlertChange: (Bool) -> Void = { _ in }
     @State private var alerts: [WeatherAlert] = []
     @State private var isLoading = false
