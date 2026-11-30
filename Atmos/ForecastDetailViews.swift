@@ -138,7 +138,7 @@ struct HourlyForecastView: View {
                     }
                     .padding(20)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                    .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
                 }
 
                 VStack(alignment: .leading, spacing: 14) {
@@ -175,7 +175,7 @@ struct HourlyForecastView: View {
                     .frame(height: 190)
                 }
                 .padding(18)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {
@@ -196,7 +196,7 @@ struct HourlyForecastView: View {
                     .foregroundStyle(.secondary)
                 }
                 .padding(18)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Hourly timeline")
@@ -238,7 +238,7 @@ struct HourlyForecastView: View {
                     }
                 }
                 .padding(18)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
             }
             .padding(18)
             .frame(maxWidth: 820)
@@ -318,7 +318,7 @@ struct TenDayForecastView: View {
                     }
                     .padding(20)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                    .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
                     .contentTransition(.numericText())
 
                     VStack(alignment: .leading, spacing: 12) {
@@ -362,7 +362,7 @@ struct TenDayForecastView: View {
                         }
                     }
                     .padding(18)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
 
                     VStack(alignment: .leading, spacing: 14) {
                         HStack {
@@ -418,7 +418,7 @@ struct TenDayForecastView: View {
                         }
                     }
                     .padding(18)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
 
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Daily forecast")
@@ -468,7 +468,7 @@ struct TenDayForecastView: View {
                         }
                     }
                     .padding(18)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+                    .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
                 }
             }
             .padding(18)
@@ -529,7 +529,7 @@ struct RadarDetailView: View {
                             Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                                 .font(.headline)
                                 .frame(width: 42, height: 42)
-                                .glassEffect(.regular.interactive(), in: Circle())
+                                .glassEffect(.clear.interactive(), in: Circle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(isPlaying ? "Pause radar animation" : "Play radar animation")
@@ -569,7 +569,7 @@ struct RadarDetailView: View {
                 .font(.caption2)
             }
             .padding(16)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .padding()
         }
         .background { AtmosPageBackground(isDark: AtmosWeatherTheme.isDark(weather)) }
