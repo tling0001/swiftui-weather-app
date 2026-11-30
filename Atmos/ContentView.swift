@@ -819,6 +819,8 @@ struct ContentView: View {
                 LabeledContent("Minimum OS", value: "iOS 26")
             }
         }
+        .scrollContentBackground(.hidden)
+        .background { AtmosPageBackground() }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.large)
     }
@@ -1120,13 +1122,14 @@ private struct WeatherDetailSheet: View {
                     ], startPoint: .top, endPoint: .bottom)
                 }
             }
+            .background { AtmosPageBackground() }
             .navigationTitle(displayTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .presentationBackground(colorScheme == .dark ? Color(red: 0.025, green: 0.04, blue: 0.13) : Color(uiColor: .systemGroupedBackground))
+        .presentationBackground(.clear)
     }
 
     private func timePill(_ label: String, time: String, symbol: String) -> some View {
@@ -1629,6 +1632,7 @@ private struct AlertDetailView: View {
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
         }
+        .background { AtmosPageBackground() }
         .navigationTitle("Alert details")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -1727,6 +1731,7 @@ private struct CitySearchSheet: View {
                 .frame(maxWidth: 680)
                 .frame(maxWidth: .infinity)
             }
+            .background { AtmosPageBackground() }
             .navigationTitle("Search places")
             .navigationBarTitleDisplayMode(.large)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
