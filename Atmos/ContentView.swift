@@ -73,10 +73,24 @@ struct ContentView: View {
             }
         }
         .task {
+            // Restore the last complete forecast immediately so a fresh install/update
+            // never opens to an empty screen while the network is warming up.
+            if weather == nil, let cached = WidgetWeatherCache.loadForecast() {
+                weather = cached
+                if lastUpdatedTimestamp == 0, let cachedAt = WidgetWeatherCache.load()?.updatedAt {
+                    lastUpdatedTimestamp = cachedAt.timeIntervalSince1970
+                }
+            }
+
             if currentLocationIsEnabled {
                 locationManager.requestLocation()
             }
-            if weather == nil { await loadDefaultWeather() }
+
+            if let snapshot = weather {
+                await reload(snapshot)
+            } else {
+                await loadDefaultWeather()
+            }
         }
         .onChange(of: locationManager.coordinate?.latitude) { _, _ in
             guard let coordinate = locationManager.coordinate else { return }
@@ -912,6 +926,9 @@ struct ContentView: View {
     private func loadWeather(latitude: Double, longitude: Double, name: String, country: String = "") async {
         let requestID = UUID()
         let alertID = UUID()
+        let hasMatchingCachedWeather = weather.map {
+            abs($0.latitude - latitude) < 0.0001 && abs($0.longitude - longitude) < 0.0001
+        } ?? false
         weatherRequestID = requestID
         alertRequestID = alertID
         activeAlerts = []
@@ -968,7 +985,11 @@ struct ContentView: View {
         } catch {
             alertTask.cancel()
             guard weatherRequestID == requestID else { return }
-            errorMessage = error.localizedDescription
+            // Keep a previously loaded forecast visible if a background refresh
+            // fails. Only show a blocking error when this location has no usable data.
+            if !hasMatchingCachedWeather {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
