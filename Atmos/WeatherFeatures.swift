@@ -241,7 +241,7 @@ struct RainRadarMap: View {
             .overlay(alignment: .bottomLeading) {
                 Text("RainViewer radar · Map data © Apple")
                     .font(.caption2).padding(9)
-                    .background(.regularMaterial, in: Capsule()).padding(10)
+                    .glassEffect(.clear, in: Capsule()).padding(10)
             }
     }
 }
