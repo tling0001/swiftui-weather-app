@@ -123,8 +123,6 @@ struct ContentView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 22) {
                     HStack(alignment: .center) {
-                        Text("Weather")
-                            .font(.largeTitle.weight(.semibold))
                         Spacer()
                         NavigationLink {
                             settingsView
@@ -142,6 +140,7 @@ struct ContentView: View {
                     }
                     .padding(.top, 8)
 
+                    if horizontalSizeClass != .regular || sidebarSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     VStack(alignment: .leading, spacing: 11) {
                         sidebarSectionTitle("CURRENT LOCATION", symbol: "location.circle")
                         if let currentLocationWeather {
@@ -191,6 +190,7 @@ struct ContentView: View {
                         }
                     }
 
+                    }
                     VStack(alignment: .leading, spacing: 11) {
                         if horizontalSizeClass == .regular && !sidebarSearchQuery.isEmpty {
                             HStack {
@@ -319,11 +319,11 @@ struct ContentView: View {
                                     .frame(width: min(310, max(245, geometry.size.width * 0.30)))
                                     LazyVStack(spacing: 18) {
                                         hourlyCard(weather)
-                                        detailsGrid(weather, columns: geometry.size.width >= 980 ? 3 : 2)
-                                        radarCard(weather)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .top)
                                 }
+                                detailsGrid(weather, columns: geometry.size.width >= 980 ? 3 : 2)
+                                radarCard(weather)
                             } else {
                                 hourlyCard(weather)
                                 forecastCard(weather)
@@ -858,10 +858,6 @@ struct ContentView: View {
                     ForEach(PrecipitationUnit.allCases) { unit in Text(unit.title).tag(unit.rawValue) }
                 }
                 .pickerStyle(.inline)
-            }
-            Section("Advanced") {
-                Text("Active weather alerts are checked automatically and shown here whenever the National Weather Service reports them. The no-alert status remains visible when there are none.")
-                    .font(.footnote).foregroundStyle(.secondary)
             }
             Section("About Atmos") {
                 LabeledContent("Weather data", value: "Open-Meteo")
