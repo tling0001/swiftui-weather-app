@@ -505,6 +505,17 @@ struct ContentView: View {
         .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
     }
 
+    private func todayHourlyForecast(_ weather: WeatherSnapshot) -> [HourlyForecast] {
+        let now = Date()
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        let endOfDay = calendar.date(byAdding: .day, value: 1, to: today) ?? now
+        return weather.hourly.filter { hour in
+            guard let date = WeatherDateFormatting.hour.date(from: hour.time) else { return false }
+            return date >= now && date < endOfDay
+        }
+    }
+
     private func hourlyCard(_ weather: WeatherSnapshot) -> some View {
         NavigationLink {
             HourlyForecastView(weather: weather, temperatureUnit: temperatureUnit)
@@ -519,7 +530,7 @@ struct ContentView: View {
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 0) {
-                        ForEach(weather.hourly.prefix(24)) { hour in
+                        ForEach(todayHourlyForecast(weather)) { hour in
                             VStack(spacing: 10) {
                                 Text("\(Int(hour.temperature.rounded()))°")
                                     .font(.subheadline.weight(.semibold))
