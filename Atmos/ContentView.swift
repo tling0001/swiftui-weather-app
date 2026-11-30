@@ -507,12 +507,9 @@ struct ContentView: View {
 
     private func todayHourlyForecast(_ weather: WeatherSnapshot) -> [HourlyForecast] {
         let now = Date()
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: now)
-        let endOfDay = calendar.date(byAdding: .day, value: 1, to: today) ?? now
         return weather.hourly.filter { hour in
             guard let date = WeatherDateFormatting.hour.date(from: hour.time) else { return false }
-            return date >= now && date < endOfDay
+            return date >= now
         }
     }
 
