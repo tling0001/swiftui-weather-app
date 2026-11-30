@@ -126,6 +126,7 @@ struct WidgetWeatherSnapshot: Codable {
     let condition: String
     let symbol: String
     let updatedAt: Date
+    let forecast: WeatherSnapshot?
     init(_ weather: WeatherSnapshot) {
         place = weather.locationTitle
         temperature = Int(weather.current.temperature.rounded())
@@ -134,18 +135,25 @@ struct WidgetWeatherSnapshot: Codable {
         condition = WeatherSymbol.description(for: weather.current.weatherCode)
         symbol = WeatherSymbol.symbol(for: weather.current.weatherCode, isDay: weather.current.isDay)
         updatedAt = .now
+        forecast = weather
     }
 }
 enum WidgetWeatherCache {
     static let appGroup = "group.com.tling0001.Atmos"
     static let key = "latest-weather-snapshot"
+    private static var defaults: UserDefaults? {
+        UserDefaults(suiteName: appGroup) ?? .standard
+    }
     static func save(_ weather: WeatherSnapshot) {
         guard let data = try? JSONEncoder().encode(WidgetWeatherSnapshot(weather)) else { return }
-        UserDefaults(suiteName: appGroup)?.set(data, forKey: key)
+        defaults?.set(data, forKey: key)
     }
     static func load() -> WidgetWeatherSnapshot? {
-        guard let data = UserDefaults(suiteName: appGroup)?.data(forKey: key) else { return nil }
+        guard let data = defaults?.data(forKey: key) else { return nil }
         return try? JSONDecoder().decode(WidgetWeatherSnapshot.self, from: data)
+    }
+    static func loadForecast() -> WeatherSnapshot? {
+        load()?.forecast
     }
 }
 struct WeatherAlertsService {
