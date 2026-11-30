@@ -714,18 +714,18 @@ struct ContentView: View {
     private func weatherDetailTile(_ title: String, weather: WeatherSnapshot, dragPreview: Bool = false) -> some View {
         switch title {
         case "PRECIPITATION":
-            detail(title, value: precipitationLabel(weather.current.precipitation), symbol: "drop.fill", note: "Current amount", palette: .peach, dragPreview: dragPreview)
+            detail(title, value: precipitationLabel(weather.current.precipitation), symbol: "drop.fill", note: "Current amount", palette: .peach, weather: weather, dragPreview: dragPreview)
         case "WIND":
             detail(title, value: "\(Int(weather.current.windSpeed.rounded())) \(windUnit == .mph ? "mph" : "km/h")", symbol: "wind", note: "Current wind", palette: .peach, dragPreview: dragPreview)
         case "SUNRISE & SUNSET":
             detail(title, value: clockLabel(weather.current.sunrise), symbol: "sunrise.fill",
-                note: "Sunset · \(clockLabel(weather.current.sunset))", palette: .lavender, dragPreview: dragPreview)
+                note: "Sunset · \(clockLabel(weather.current.sunset))", palette: .lavender, weather: weather, dragPreview: dragPreview)
         case "UV INDEX":
             detail(title, value: String(format: "%.0f", weather.current.uvIndex), symbol: "sun.max.fill", note: uvDescription(weather.current.uvIndex), palette: .lavender, dragPreview: dragPreview)
         case "HUMIDITY":
-            detail(title, value: "\(weather.current.humidity)%", symbol: "humidity.fill", note: "Relative humidity", palette: .mint, dragPreview: dragPreview)
+            detail(title, value: "\(weather.current.humidity)%", symbol: "humidity.fill", note: "Relative humidity", palette: .mint, weather: weather, dragPreview: dragPreview)
         default:
-            detail(title, value: clockLabel(weather.current.sunset), symbol: "sunset.fill", note: "Sunset", palette: .blue, dragPreview: dragPreview)
+            detail(title, value: clockLabel(weather.current.sunset), symbol: "sunset.fill", note: "Sunset", palette: .blue, weather: weather, dragPreview: dragPreview)
         }
     }
 
@@ -769,7 +769,7 @@ struct ContentView: View {
 
     @ViewBuilder
     private func detail(_ title: String, value: String, symbol: String, note: String,
-                        palette: WeatherTilePalette, dragPreview: Bool = false) -> some View {
+                        palette: WeatherTilePalette, weather: WeatherSnapshot, dragPreview: Bool = false) -> some View {
         let tileShape = RoundedRectangle(cornerRadius: 25, style: .continuous)
         Button {
                 if !dragPreview { selectedWeatherDetail = title }
