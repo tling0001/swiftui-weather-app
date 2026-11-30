@@ -17,11 +17,46 @@ enum WeatherServiceError: LocalizedError {
 struct WeatherService {
     private let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = 30
+        configuration.timeoutIntervalForRequest = 20
         configuration.timeoutIntervalForResource = 60
-        configuration.waitsForConnectivity = false
+        configuration.waitsForConnectivity = true
         return URLSession(configuration: configuration)
     }()
+
+    private func forecastData(from url: URL) async throws -> (Data, HTTPURLResponse) {
+        var lastError: Error = WeatherServiceError.invalidResponse
+        for attempt in 0..<3 {
+            do {
+                let (data, response) = try await session.data(from: url)
+                guard let http = response as? HTTPURLResponse else {
+                    throw WeatherServiceError.invalidResponse
+                }
+                if http.statusCode == 200 { return (data, http) }
+                if http.statusCode == 429 || http.statusCode >= 500 {
+                    lastError = WeatherServiceError.httpStatus(http.statusCode)
+                } else {
+                    throw WeatherServiceError.httpStatus(http.statusCode)
+                }
+            } catch {
+                if Task.isCancelled { throw CancellationError() }
+                if let serviceError = error as? WeatherServiceError,
+                   case .httpStatus(let status) = serviceError,
+                   status == 429 || status >= 500 {
+                    lastError = error
+                } else if let urlError = error as? URLError,
+                          [.timedOut, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed,
+                           .networkConnectionLost, .notConnectedToInternet, .secureConnectionFailed].contains(urlError.code) {
+                    lastError = error
+                } else {
+                    throw error
+                }
+            }
+            if attempt < 2 {
+                try await Task.sleep(nanoseconds: UInt64(750_000_000 * (attempt + 1)))
+            }
+        }
+        throw lastError
+    }
 
     func searchPlaces(_ query: String) async throws -> [GeocodingResult] {
         var components = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")!
@@ -55,8 +90,7 @@ struct WeatherService {
             URLQueryItem(name: "timezone", value: "auto"),
             URLQueryItem(name: "forecast_days", value: "10")
         ]
-        let (data, response) = try await session.data(from: components.url!)
-        guard let http = response as? HTTPURLResponse else { throw WeatherServiceError.invalidResponse }
+        let (data, http) = try await forecastData(from: components.url!)
         guard http.statusCode == 200 else { throw WeatherServiceError.httpStatus(http.statusCode) }
         let decoded = try JSONDecoder().decode(ForecastResponse.self, from: data)
         let current = decoded.current
