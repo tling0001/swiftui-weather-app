@@ -315,14 +315,15 @@ struct ContentView: View {
                                 HStack(alignment: .top, spacing: 20) {
                                     LazyVStack(spacing: 18) {
                                         tabletForecastList(weather)
+                                        detailsGrid(weather, columns: 2, titles: Array(weatherDetailOrder.prefix((weatherDetailOrder.count + 1) / 2)))
                                     }
-                                    .frame(width: min(310, max(245, geometry.size.width * 0.30)))
+                                    .frame(width: min(360, max(300, geometry.size.width * 0.38)))
                                     LazyVStack(spacing: 18) {
                                         hourlyCard(weather)
+                                        detailsGrid(weather, columns: 2, titles: Array(weatherDetailOrder.dropFirst((weatherDetailOrder.count + 1) / 2)))
                                     }
                                     .frame(maxWidth: .infinity, alignment: .top)
                                 }
-                                detailsGrid(weather, columns: geometry.size.width >= 980 ? 3 : 2)
                                 radarCard(weather)
                             } else {
                                 hourlyCard(weather)
@@ -719,11 +720,11 @@ struct ContentView: View {
         withAnimation(.interactiveSpring(response: 0.32, dampingFraction: 0.82)) { save(places) }
     }
 
-    private func detailsGrid(_ weather: WeatherSnapshot, columns: Int) -> some View {
+    private func detailsGrid(_ weather: WeatherSnapshot, columns: Int, titles: [String]? = nil) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             sectionHeading("Weather details", symbol: "square.grid.2x2")
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 10) {
-                ForEach(weatherDetailOrder, id: \.self) { title in
+                ForEach(titles ?? weatherDetailOrder, id: \.self) { title in
                     weatherDetailTile(title, weather: weather)
                         .opacity(draggedWeatherDetail == title ? 0.38 : 1)
                         .onDrag {
