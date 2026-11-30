@@ -273,14 +273,14 @@ private struct RainRadarMapRepresentable: UIViewRepresentable {
         map.showsCompass = true
         map.showsScale = true
         map.pointOfInterestFilter = .excludingAll
-        map.setRegion(MKCoordinateRegion(center: coordinate, latitudinalMeters: 180_000, longitudinalMeters: 180_000), animated: false)
+        map.setRegion(MKCoordinateRegion(center: coordinate, latitudinalMeters: 520_000, longitudinalMeters: 520_000), animated: false)
         context.coordinator.updateFrame(path: framePath, host: radarHost, on: map)
         return map
     }
 
     func updateUIView(_ map: MKMapView, context: Context) {
         if abs(map.centerCoordinate.latitude - coordinate.latitude) > 0.01 || abs(map.centerCoordinate.longitude - coordinate.longitude) > 0.01 {
-            map.setRegion(MKCoordinateRegion(center: coordinate, latitudinalMeters: 180_000, longitudinalMeters: 180_000), animated: true)
+            map.setRegion(MKCoordinateRegion(center: coordinate, latitudinalMeters: 520_000, longitudinalMeters: 520_000), animated: true)
         }
         context.coordinator.updateFrame(path: framePath, host: radarHost, on: map)
     }
