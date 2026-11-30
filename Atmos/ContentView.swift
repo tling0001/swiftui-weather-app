@@ -73,6 +73,9 @@ struct ContentView: View {
             }
         }
         .task {
+            if currentLocationIsEnabled {
+                locationManager.requestLocation()
+            }
             if weather == nil { await loadDefaultWeather() }
         }
         .onChange(of: locationManager.coordinate?.latitude) { _, _ in
