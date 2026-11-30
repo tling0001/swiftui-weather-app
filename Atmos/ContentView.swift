@@ -113,7 +113,7 @@ struct ContentView: View {
                                 .font(.system(size: 17, weight: .semibold))
                                 .foregroundStyle(.primary)
                                 .frame(width: 42, height: 42)
-                                .glassEffect(.regular.interactive(), in: Circle())
+                                .glassEffect(.clear.interactive(), in: Circle())
                                 .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
@@ -153,7 +153,7 @@ struct ContentView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(colorScheme == .dark ? Color(red: 0.035, green: 0.055, blue: 0.16) : Color.clear,
                                             in: RoundedRectangle(cornerRadius: 25, style: .continuous))
-                                .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 25, style: .continuous))
+                                .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 25, style: .continuous))
                                 .contentShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
                             }
                             .buttonStyle(.plain)
@@ -164,7 +164,7 @@ struct ContentView: View {
                                 Label("Use current location", systemImage: "location.fill")
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(16)
-                                    .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 25, style: .continuous))
+                                    .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 25, style: .continuous))
                             }
                             .buttonStyle(.plain)
                         }
@@ -263,7 +263,7 @@ struct ContentView: View {
                             .font(.system(size: 21, weight: .semibold))
                             .foregroundStyle(.primary)
                             .frame(width: 58, height: 58)
-                            .glassEffect(.regular.interactive(), in: Circle())
+                            .glassEffect(.clear.interactive(), in: Circle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Search places")
@@ -395,7 +395,7 @@ struct ContentView: View {
                     Image(systemName: isSaved(weather) ? "star.fill" : "star")
                         .font(.title3)
                         .frame(width: 40, height: 40)
-                        .glassEffect(.regular.interactive(), in: Circle())
+                        .glassEffect(.clear.interactive(), in: Circle())
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .buttonStyle(.plain)
@@ -476,7 +476,7 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(weatherCardTint(weather),
                     in: RoundedRectangle(cornerRadius: 27, style: .continuous))
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
+        .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
     }
 
     private func hourlyCard(_ weather: WeatherSnapshot) -> some View {
@@ -527,7 +527,7 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(weatherCardTint(weather),
                         in: RoundedRectangle(cornerRadius: 27, style: .continuous))
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
+            .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -589,7 +589,7 @@ struct ContentView: View {
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(weatherCardTint(weather), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 
     private func forecastCard(_ weather: WeatherSnapshot) -> some View {
@@ -658,7 +658,7 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(weatherCardTint(weather),
                         in: RoundedRectangle(cornerRadius: 27, style: .continuous))
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
+            .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -754,7 +754,7 @@ struct ContentView: View {
         }
         .padding(14)
         .background(weatherCardTint(weather), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityHint("Tap to open animated precipitation radar. The map can also be panned and zoomed.")
@@ -812,7 +812,7 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, minHeight: 168, maxHeight: 168, alignment: .leading)
                 .background(weatherCardTint(weather), in: tileShape)
                 .overlay { tileShape.fill(palette.tint.opacity(hasDarkWeatherCanvas(weather) ? 0.13 : 0.16)) }
-                .glassEffect(.regular.interactive(), in: tileShape)
+                .glassEffect(.clear.interactive(), in: tileShape)
                 .overlay { tileShape.strokeBorder((hasDarkWeatherCanvas(weather) ? Color.white : Color.black).opacity(0.10), lineWidth: 0.8) }
                 .contentShape(tileShape)
             }
@@ -1101,7 +1101,7 @@ private struct WeatherDetailSheet: View {
                                 .fill(LinearGradient(colors: detailPalette(title), startPoint: .topLeading, endPoint: .bottomTrailing))
                         }
                     }
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                    .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
 
                     if title == "SUNRISE & SUNSET" {
                         HStack(spacing: 14) {
@@ -1378,7 +1378,7 @@ private struct SavedPlaceDragPreview: View {
         }
         .padding(16)
         .frame(width: 280, alignment: .leading)
-        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
 
@@ -1495,7 +1495,7 @@ private struct SavedCityRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(colorScheme == .dark ? Color(red: 0.035, green: 0.055, blue: 0.16) : Color.clear,
                     in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .task(id: "\(place.id)-\(temperatureUnit.rawValue)-\(windUnit.rawValue)-\(precipitationUnit.rawValue)") {
             do {
@@ -1562,7 +1562,7 @@ private struct AlertsListView: View {
                                 RoundedRectangle(cornerRadius: 22, style: .continuous)
                                     .strokeBorder(severityColor(for: alert).opacity(0.22), lineWidth: 0.8)
                             }
-                            .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                            .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                             .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                         }
                         .buttonStyle(.plain)
@@ -1581,7 +1581,7 @@ private struct AlertsListView: View {
                     Button("Retry") { Task { await onRefresh() } }.font(.subheadline.weight(.semibold))
                 }
                 .padding(14)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             }
             // Pixel Weather keeps the dashboard clean when there are no alerts.
         }
@@ -1662,7 +1662,7 @@ private struct AlertDetailView: View {
                 .padding(18)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(severityColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
 
                 if let description = alert.description, !description.isEmpty {
                     VStack(alignment: .leading, spacing: 9) {
@@ -1670,7 +1670,7 @@ private struct AlertDetailView: View {
                         Text(description).font(.subheadline).textSelection(.enabled)
                     }
                     .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 }
 
                 if let instruction = alert.instruction, !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -1681,7 +1681,7 @@ private struct AlertDetailView: View {
                     }
                     .padding(18).frame(maxWidth: .infinity, alignment: .leading)
                     .background(severityColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 } else {
                     VStack(alignment: .leading, spacing: 8) {
                         Label("Stay informed", systemImage: "info.circle").font(.headline)
@@ -1689,7 +1689,7 @@ private struct AlertDetailView: View {
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                     .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 }
 
                 Text("Alert information provided by the U.S. National Weather Service. Conditions and instructions may change; check official updates.")
@@ -1739,7 +1739,7 @@ private struct SearchPlaceRow: View {
         }
         .padding(.horizontal, 13).padding(.vertical, 13)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
@@ -1749,6 +1749,7 @@ private struct CitySearchSheet: View {
     let onSelect: (GeocodingResult) async -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var systemColorScheme
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var query = ""
     @State private var results: [GeocodingResult] = []
     @State private var isSearching = false
@@ -1803,9 +1804,17 @@ private struct CitySearchSheet: View {
                 .frame(maxWidth: .infinity)
             }
             .background {
-                AtmosPageBackground(isDark: weather.map(AtmosWeatherTheme.isDark) ?? (systemColorScheme == .dark))
+                LinearGradient(
+                    colors: searchColorScheme == .dark
+                        ? [Color(red: 0.025, green: 0.035, blue: 0.12), Color(red: 0.055, green: 0.075, blue: 0.22)]
+                        : [Color(red: 0.80, green: 0.88, blue: 0.97), Color(red: 0.91, green: 0.94, blue: 0.99)],
+                    startPoint: .top, endPoint: .bottom
+                )
+                .ignoresSafeArea(.container, edges: .all)
             }
-            .environment(\.colorScheme, weather.map(AtmosWeatherTheme.colorScheme(for:)) ?? systemColorScheme)
+            .scrollContentBackground(.hidden)
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .environment(\.colorScheme, searchColorScheme)
             .navigationTitle("Search places")
             .navigationBarTitleDisplayMode(.large)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
@@ -1817,6 +1826,13 @@ private struct CitySearchSheet: View {
             }
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Cancel") { dismiss() } } }
         }
+    }
+
+    private var searchColorScheme: ColorScheme {
+        if horizontalSizeClass == .regular, let weather {
+            return AtmosWeatherTheme.colorScheme(for: weather)
+        }
+        return systemColorScheme
     }
 
     private func search(_ value: String) async {
@@ -1848,6 +1864,6 @@ private struct WeatherBackdrop: View {
 private extension View {
     func contentCard() -> some View {
         self.padding(18).frame(maxWidth: .infinity, alignment: .leading)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 }
