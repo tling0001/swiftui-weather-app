@@ -7,6 +7,10 @@ import Charts
 struct ContentView: View {
     @StateObject private var locationManager = LocationManager()
     @State private var weather: WeatherSnapshot?
+    @State private var activeAlerts: [WeatherAlert] = []
+    @State private var alertsErrorMessage: String?
+    @State private var weatherRequestID = UUID()
+    @State private var alertRequestID = UUID()
     @State private var currentLocationWeather: WeatherSnapshot?
     @State private var isLoading = false
     @State private var showingSearch = false
@@ -54,7 +58,7 @@ struct ContentView: View {
         } detail: {
             NavigationStack {
                 dashboard
-                    .environment(\.colorScheme, horizontalSizeClass == .regular && weather != nil ? locationColorScheme : colorScheme)
+                    .environment(\.colorScheme, weather != nil ? locationColorScheme : colorScheme)
                     .navigationTitle("")
                     .navigationBarTitleDisplayMode(.large)
             }
@@ -278,10 +282,12 @@ struct ContentView: View {
                     ScrollView(showsIndicators: false) {
                         LazyVStack(spacing: 20) {
                             hero(weather)
-                            AlertsListView(weather: weather) { hasPriorityAlert in
+                            AlertsListView(weather: weather, alerts: activeAlerts, errorMessage: alertsErrorMessage) { hasPriorityAlert in
                                 withAnimation(.snappy(duration: 0.25)) {
                                     suppressWeatherBrief = hasPriorityAlert
                                 }
+                            } onRefresh: {
+                                await refreshAlerts(for: weather)
                             }
                             if !suppressWeatherBrief { weatherBrief(weather) }
                             if wide {
@@ -650,7 +656,7 @@ struct ContentView: View {
         }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(colorScheme == .dark ? Color.black : Color.clear,
+            .background(weatherCardTint(weather),
                         in: RoundedRectangle(cornerRadius: 27, style: .continuous))
             .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
@@ -900,18 +906,85 @@ struct ContentView: View {
     }
 
     private func loadWeather(latitude: Double, longitude: Double, name: String, country: String = "") async {
+        let requestID = UUID()
+        let alertID = UUID()
+        weatherRequestID = requestID
+        alertRequestID = alertID
+        activeAlerts = []
+        alertsErrorMessage = nil
+        suppressWeatherBrief = false
         isLoading = true
-        defer { isLoading = false }
+        defer {
+            if weatherRequestID == requestID { isLoading = false }
+        }
+
+        // Start the NWS request alongside the forecast request so alerts do not
+        // wait for the dashboard to finish rendering before they begin loading.
+        let alertTask = Task {
+            try await WeatherAlertsService().activeAlerts(latitude: latitude, longitude: longitude)
+        }
+
         do {
             let snapshot = try await service.forecast(
                 latitude: latitude, longitude: longitude, placeName: name, country: country,
                 temperatureUnit: temperatureUnit, windUnit: windUnit, precipitationUnit: precipitationUnit
             )
+            guard weatherRequestID == requestID else {
+                alertTask.cancel()
+                return
+            }
+
             withAnimation(.smooth(duration: 0.35)) { weather = snapshot }
             lastUpdatedTimestamp = Date.now.timeIntervalSince1970
             WidgetWeatherCache.save(snapshot)
             WidgetCenter.shared.reloadAllTimelines()
-        } catch { errorMessage = error.localizedDescription }
+
+            Task {
+                do {
+                    let fetchedAlerts = try await alertTask.value
+                    guard alertRequestID == alertID, weatherRequestID == requestID else { return }
+                    activeAlerts = fetchedAlerts
+                    alertsErrorMessage = nil
+                    let hasPriority = fetchedAlerts.contains {
+                        ["extreme", "severe"].contains(($0.severity ?? "").lowercased())
+                    }
+                    withAnimation(.snappy(duration: 0.25)) { suppressWeatherBrief = hasPriority }
+                } catch {
+                    guard alertRequestID == alertID, weatherRequestID == requestID else { return }
+                    activeAlerts = []
+                    alertsErrorMessage = error.localizedDescription
+                }
+            }
+        } catch {
+            alertTask.cancel()
+            guard weatherRequestID == requestID else { return }
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func refreshAlerts(for snapshot: WeatherSnapshot) async {
+        let requestID = UUID()
+        alertRequestID = requestID
+        activeAlerts = []
+        alertsErrorMessage = nil
+        suppressWeatherBrief = false
+        do {
+            let fetchedAlerts = try await WeatherAlertsService().activeAlerts(
+                latitude: snapshot.latitude, longitude: snapshot.longitude
+            )
+            guard alertRequestID == requestID,
+                  weather?.latitude == snapshot.latitude,
+                  weather?.longitude == snapshot.longitude else { return }
+            activeAlerts = fetchedAlerts
+            let hasPriority = fetchedAlerts.contains {
+                ["extreme", "severe"].contains(($0.severity ?? "").lowercased())
+            }
+            withAnimation(.snappy(duration: 0.25)) { suppressWeatherBrief = hasPriority }
+        } catch {
+            guard alertRequestID == requestID else { return }
+            activeAlerts = []
+            alertsErrorMessage = error.localizedDescription
+        }
     }
 
     private func reload(_ snapshot: WeatherSnapshot) async {
@@ -1441,11 +1514,10 @@ private struct SavedCityRow: View {
 
 private struct AlertsListView: View {
     let weather: WeatherSnapshot
+    let alerts: [WeatherAlert]
+    let errorMessage: String?
     var onPriorityAlertChange: (Bool) -> Void = { _ in }
-    @State private var alerts: [WeatherAlert] = []
-    @State private var isLoading = false
-    @State private var errorMessage: String?
-    private let service = WeatherAlertsService()
+    var onRefresh: () async -> Void = {}
 
     private var hasPriorityAlert: Bool {
         alerts.contains { ["extreme", "severe"].contains(($0.severity ?? "").lowercased()) }
@@ -1483,7 +1555,7 @@ private struct AlertsListView: View {
                             .padding(.vertical, 14)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(
-                                severityColor(for: alert).opacity((!weather.current.isDay || weather.current.weatherCode >= 95) ? 0.24 : 0.13),
+                                severityColor(for: alert).opacity(AtmosWeatherTheme.isDark(weather) ? 0.24 : 0.13),
                                 in: RoundedRectangle(cornerRadius: 22, style: .continuous)
                             )
                             .overlay {
@@ -1498,14 +1570,6 @@ private struct AlertsListView: View {
                     }
                 }
                 .transition(.move(edge: .top).combined(with: .opacity))
-            } else if isLoading {
-                HStack(spacing: 10) {
-                    ProgressView().controlSize(.small)
-                    Text("Checking active weather alerts…").font(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                }
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             } else if let errorMessage {
                 HStack(spacing: 10) {
                     Image(systemName: "exclamationmark.triangle").foregroundStyle(.secondary)
@@ -1514,23 +1578,17 @@ private struct AlertsListView: View {
                         Text(errorMessage).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     }
                     Spacer(minLength: 4)
-                    Button("Retry") { Task { await refresh() } }.font(.subheadline.weight(.semibold))
+                    Button("Retry") { Task { await onRefresh() } }.font(.subheadline.weight(.semibold))
                 }
                 .padding(14)
                 .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            } else {
-                HStack(spacing: 10) {
-                    Image(systemName: "checkmark.shield").foregroundStyle(.secondary)
-                    Text("No active weather alerts").font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Check again") { Task { await refresh() } }.font(.caption.weight(.semibold))
-                }
-                .padding(.horizontal, 14).padding(.vertical, 10)
-                .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
+            // Pixel Weather keeps the dashboard clean when there are no alerts.
         }
-        .task(id: "\(weather.latitude),\(weather.longitude)") { await refresh() }
-        .refreshable { await refresh() }
+        .onChange(of: hasPriorityAlert, initial: true) { _, value in
+            onPriorityAlertChange(value)
+        }
+        .refreshable { await onRefresh() }
     }
 
     private func severityColor(for alert: WeatherAlert) -> Color {
@@ -1541,23 +1599,7 @@ private struct AlertsListView: View {
         default: .secondary
         }
     }
-
-    private func refresh() async {
-        isLoading = true
-        defer { isLoading = false }
-        do {
-            let fetched = try await service.activeAlerts(latitude: weather.latitude, longitude: weather.longitude)
-            alerts = fetched
-            errorMessage = nil
-            onPriorityAlertChange(hasPriorityAlert)
-        } catch {
-            errorMessage = error.localizedDescription
-            alerts = []
-            onPriorityAlertChange(false)
-        }
-    }
 }
-
 private struct AlertDetailView: View {
     let alert: WeatherAlert
     let weather: WeatherSnapshot
