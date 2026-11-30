@@ -44,6 +44,7 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             sidebarContent
+                .environment(\.colorScheme, horizontalSizeClass == .regular && weather != nil ? locationColorScheme : colorScheme)
                 .modifier(SidebarSearchPresentation(isEnabled: horizontalSizeClass == .regular, query: $sidebarSearchQuery))
                 .task(id: sidebarSearchQuery) {
                     guard horizontalSizeClass == .regular else { return }
@@ -53,6 +54,7 @@ struct ContentView: View {
         } detail: {
             NavigationStack {
                 dashboard
+                    .environment(\.colorScheme, horizontalSizeClass == .regular && weather != nil ? locationColorScheme : colorScheme)
                     .navigationTitle("")
                     .navigationBarTitleDisplayMode(.large)
             }
@@ -63,6 +65,7 @@ struct ContentView: View {
             if let selectedWeatherDetail, let weather {
                 WeatherDetailSheet(title: selectedWeatherDetail, weather: weather,
                     windUnit: windUnit, precipitationUnit: precipitationUnit)
+                    .environment(\.colorScheme, AtmosWeatherTheme.colorScheme(for: weather))
             }
         }
         .task {
@@ -76,12 +79,12 @@ struct ContentView: View {
             }
         }
         .sheet(isPresented: $showingSearch) {
-            CitySearchSheet { place in
+            CitySearchSheet(weather: weather) { place in
                 await selectSearchPlace(place)
             }
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
-            .presentationBackground(.regularMaterial)
+            .presentationBackground(.clear)
         }
         .alert("Weather unavailable", isPresented: Binding(
             get: { errorMessage != nil },
@@ -100,6 +103,7 @@ struct ContentView: View {
                         Spacer()
                         NavigationLink {
                             settingsView
+                                .environment(\.colorScheme, locationColorScheme)
                         } label: {
                             Image(systemName: "gearshape")
                                 .font(.system(size: 17, weight: .semibold))
@@ -238,12 +242,12 @@ struct ContentView: View {
                 .padding(.bottom, 24)
             }
             .background {
-                if colorScheme == .dark {
-                    LinearGradient(colors: [
-                        Color(red: 0.025, green: 0.035, blue: 0.12),
-                        Color(red: 0.055, green: 0.075, blue: 0.22)
-                    ], startPoint: .top, endPoint: .bottom)
-                }
+                LinearGradient(
+                    colors: colorScheme == .dark
+                        ? [Color(red: 0.025, green: 0.035, blue: 0.12), Color(red: 0.055, green: 0.075, blue: 0.22)]
+                        : [Color(red: 0.80, green: 0.88, blue: 0.97), Color(red: 0.91, green: 0.94, blue: 0.99)],
+                    startPoint: .top, endPoint: .bottom
+                )
             }
             .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
                 if horizontalSizeClass != .regular {
@@ -353,8 +357,13 @@ struct ContentView: View {
         }
     }
 
+    private var locationColorScheme: ColorScheme {
+        guard let weather else { return colorScheme }
+        return AtmosWeatherTheme.colorScheme(for: weather)
+    }
+
     private func hasDarkWeatherCanvas(_ weather: WeatherSnapshot) -> Bool {
-        !weather.current.isDay || weather.current.weatherCode >= 95
+        AtmosWeatherTheme.isDark(weather)
     }
 
     private func weatherCardTint(_ weather: WeatherSnapshot) -> Color {
@@ -834,7 +843,7 @@ struct ContentView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background { AtmosPageBackground() }
+        .background { AtmosPageBackground(isDark: locationColorScheme == .dark) }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.large)
     }
@@ -1444,7 +1453,7 @@ private struct AlertsListView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(alerts) { alert in
                         NavigationLink {
-                            AlertDetailView(alert: alert)
+                            AlertDetailView(alert: alert, weather: weather)
                         } label: {
                             HStack(alignment: .center, spacing: 12) {
                                 Image(systemName: "exclamationmark.triangle.fill")
@@ -1547,6 +1556,7 @@ private struct AlertsListView: View {
 
 private struct AlertDetailView: View {
     let alert: WeatherAlert
+    let weather: WeatherSnapshot
 
     private var severityColor: Color {
         switch alert.severity?.lowercased() {
@@ -1644,7 +1654,8 @@ private struct AlertDetailView: View {
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
         }
-        .background { AtmosPageBackground() }
+        .background { AtmosPageBackground(isDark: AtmosWeatherTheme.isDark(weather)) }
+        .environment(\.colorScheme, AtmosWeatherTheme.colorScheme(for: weather))
         .navigationTitle("Alert details")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -1688,8 +1699,10 @@ private struct SearchPlaceRow: View {
 }
 
 private struct CitySearchSheet: View {
+    let weather: WeatherSnapshot?
     let onSelect: (GeocodingResult) async -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var systemColorScheme
     @State private var query = ""
     @State private var results: [GeocodingResult] = []
     @State private var isSearching = false
@@ -1743,7 +1756,10 @@ private struct CitySearchSheet: View {
                 .frame(maxWidth: 680)
                 .frame(maxWidth: .infinity)
             }
-            .background { AtmosPageBackground() }
+            .background {
+                AtmosPageBackground(isDark: weather.map(AtmosWeatherTheme.isDark) ?? (systemColorScheme == .dark))
+            }
+            .environment(\.colorScheme, weather.map(AtmosWeatherTheme.colorScheme(for:)) ?? systemColorScheme)
             .navigationTitle("Search places")
             .navigationBarTitleDisplayMode(.large)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
