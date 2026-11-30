@@ -1427,7 +1427,6 @@ private struct SavedCityRow: View {
 }
 
 private struct AlertsListView: View {
-    @Environment(\.colorScheme) private var colorScheme
     let weather: WeatherSnapshot
     var onPriorityAlertChange: (Bool) -> Void = { _ in }
     @State private var alerts: [WeatherAlert] = []
@@ -1471,7 +1470,7 @@ private struct AlertsListView: View {
                             .padding(.vertical, 14)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(
-                                severityColor(for: alert).opacity(colorScheme == .dark ? 0.22 : 0.12),
+                                severityColor(for: alert).opacity((!weather.current.isDay || weather.current.weatherCode >= 95) ? 0.24 : 0.13),
                                 in: RoundedRectangle(cornerRadius: 22, style: .continuous)
                             )
                             .overlay {
