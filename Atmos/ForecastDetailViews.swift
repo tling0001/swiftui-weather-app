@@ -1,5 +1,45 @@
 import SwiftUI
 import Charts
+
+/// Shared atmospheric canvas for secondary pages, tuned separately for light and dark appearance.
+struct AtmosPageBackground: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Group {
+            if colorScheme == .dark {
+                LinearGradient(
+                    stops: [
+                        .init(color: Color(red: 0.055, green: 0.10, blue: 0.25), location: 0),
+                        .init(color: Color(red: 0.075, green: 0.13, blue: 0.32), location: 0.48),
+                        .init(color: Color(red: 0.025, green: 0.045, blue: 0.13), location: 1)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            } else {
+                LinearGradient(
+                    stops: [
+                        .init(color: Color(red: 0.78, green: 0.88, blue: 0.98), location: 0),
+                        .init(color: Color(red: 0.88, green: 0.92, blue: 0.99), location: 0.48),
+                        .init(color: Color(red: 0.91, green: 0.94, blue: 0.99), location: 1)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            Circle()
+                .fill((colorScheme == .dark ? Color.cyan : Color.blue).opacity(colorScheme == .dark ? 0.10 : 0.08))
+                .frame(width: 280, height: 280)
+                .blur(radius: 85)
+                .offset(x: 100, y: -120)
+                .allowsHitTesting(false)
+        }
+        .ignoresSafeArea()
+    }
+}
 import MapKit
 
 struct HourlyForecastView: View {
@@ -194,7 +234,7 @@ struct HourlyForecastView: View {
             .frame(maxWidth: 820)
             .frame(maxWidth: .infinity)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background { AtmosPageBackground() }
         .navigationTitle("Hourly forecast")
         .navigationBarTitleDisplayMode(.inline)
     }
