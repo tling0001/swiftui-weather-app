@@ -1145,7 +1145,8 @@ private struct WeatherDetailSheet: View {
                     ], startPoint: .top, endPoint: .bottom)
                 }
             }
-            .background { AtmosPageBackground() }
+            .background { AtmosPageBackground(isDark: AtmosWeatherTheme.isDark(weather)) }
+            .environment(\.colorScheme, AtmosWeatherTheme.colorScheme(for: weather))
             .navigationTitle(displayTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
