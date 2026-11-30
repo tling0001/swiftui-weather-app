@@ -65,6 +65,9 @@ struct ContentView: View {
             .id(navigationResetID)
         }
         .navigationSplitViewStyle(.balanced)
+        // Keep the system sidebar toggle's own Liquid Glass button from receiving
+        // a second glass treatment through the enclosing navigation presentation.
+        .toolbarBackground(.hidden, for: .navigationBar)
         .sheet(isPresented: Binding(get: { selectedWeatherDetail != nil }, set: { if !$0 { selectedWeatherDetail = nil } })) {
             if let selectedWeatherDetail, let weather {
                 WeatherDetailSheet(title: selectedWeatherDetail, weather: weather,
