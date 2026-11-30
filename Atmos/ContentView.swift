@@ -48,7 +48,7 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             sidebarContent
-                .environment(\.colorScheme, horizontalSizeClass == .regular && weather != nil ? locationColorScheme : colorScheme)
+                .environment(\.colorScheme, appColorScheme)
                 .modifier(SidebarSearchPresentation(isEnabled: horizontalSizeClass == .regular, query: $sidebarSearchQuery))
                 .task(id: sidebarSearchQuery) {
                     guard horizontalSizeClass == .regular else { return }
@@ -58,7 +58,7 @@ struct ContentView: View {
         } detail: {
             NavigationStack {
                 dashboard
-                    .environment(\.colorScheme, weather != nil ? locationColorScheme : colorScheme)
+                    .environment(\.colorScheme, weather.map { AtmosWeatherTheme.colorScheme(for: $0) } ?? appColorScheme)
                     .navigationTitle("")
                     .navigationBarTitleDisplayMode(.large)
             }
@@ -79,11 +79,15 @@ struct ContentView: View {
             guard let coordinate = locationManager.coordinate else { return }
             Task {
                 await loadWeather(latitude: coordinate.latitude, longitude: coordinate.longitude, name: "My Location")
-                currentLocationWeather = weather
+            }
+        }
+        .onChange(of: locationManager.authorizationStatus) { _, status in
+            if status != .authorizedAlways && status != .authorizedWhenInUse {
+                currentLocationWeather = nil
             }
         }
         .sheet(isPresented: $showingSearch) {
-            CitySearchSheet(weather: weather) { place in
+            CitySearchSheet(weather: weather, fallbackColorScheme: appColorScheme) { place in
                 await selectSearchPlace(place)
             }
             .presentationDetents([.large])
@@ -107,7 +111,7 @@ struct ContentView: View {
                         Spacer()
                         NavigationLink {
                             settingsView
-                                .environment(\.colorScheme, locationColorScheme)
+                                .environment(\.colorScheme, appColorScheme)
                         } label: {
                             Image(systemName: "gearshape")
                                 .font(.system(size: 17, weight: .semibold))
@@ -366,9 +370,20 @@ struct ContentView: View {
         }
     }
 
-    private var locationColorScheme: ColorScheme {
-        guard let weather else { return colorScheme }
-        return AtmosWeatherTheme.colorScheme(for: weather)
+    private var currentLocationIsEnabled: Bool {
+        locationManager.authorizationStatus == .authorizedAlways ||
+        locationManager.authorizationStatus == .authorizedWhenInUse
+    }
+
+    private var appColorScheme: ColorScheme {
+        guard currentLocationIsEnabled else { return colorScheme }
+        if let currentLocationWeather {
+            return AtmosWeatherTheme.colorScheme(for: currentLocationWeather)
+        }
+        if let weather {
+            return AtmosWeatherTheme.colorScheme(for: weather)
+        }
+        return colorScheme
     }
 
     private func hasDarkWeatherCanvas(_ weather: WeatherSnapshot) -> Bool {
@@ -376,7 +391,7 @@ struct ContentView: View {
     }
 
     private func weatherCardTint(_ weather: WeatherSnapshot) -> Color {
-        hasDarkWeatherCanvas(weather) ? Color.black.opacity(0.72) : Color.white.opacity(0.48)
+        .clear
     }
 
     private func hero(_ weather: WeatherSnapshot) -> some View {
@@ -432,7 +447,7 @@ struct ContentView: View {
                     Text("Low \(Int(weather.current.low.rounded()))°")
                 }
                 .font(.title3)
-                .foregroundStyle(weather.current.isDay ? Color.primary.opacity(0.78) : Color.white.opacity(0.82))
+                .foregroundStyle(hasDarkWeatherCanvas(weather) ? Color.white.opacity(0.82) : Color.primary.opacity(0.78))
                 .padding(.top, 1)
             }
             .frame(maxWidth: .infinity)
@@ -474,8 +489,6 @@ struct ContentView: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(weatherCardTint(weather),
-                    in: RoundedRectangle(cornerRadius: 27, style: .continuous))
         .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
     }
 
@@ -525,8 +538,6 @@ struct ContentView: View {
             }
             .padding(19)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(weatherCardTint(weather),
-                        in: RoundedRectangle(cornerRadius: 27, style: .continuous))
             .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
         }
@@ -588,7 +599,6 @@ struct ContentView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(weatherCardTint(weather), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
         .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 
@@ -656,8 +666,6 @@ struct ContentView: View {
         }
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(weatherCardTint(weather),
-                        in: RoundedRectangle(cornerRadius: 27, style: .continuous))
             .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
         }
@@ -810,7 +818,6 @@ struct ContentView: View {
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, minHeight: 168, maxHeight: 168, alignment: .leading)
-                .background(weatherCardTint(weather), in: tileShape)
                 .overlay { tileShape.fill(palette.tint.opacity(hasDarkWeatherCanvas(weather) ? 0.13 : 0.16)) }
                 .glassEffect(.clear.interactive(), in: tileShape)
                 .overlay { tileShape.strokeBorder((hasDarkWeatherCanvas(weather) ? Color.white : Color.black).opacity(0.10), lineWidth: 0.8) }
@@ -902,7 +909,6 @@ struct ContentView: View {
 
     private func loadDefaultWeather() async {
         await loadWeather(latitude: 34.1808, longitude: -118.3090, name: "Burbank", country: "United States")
-        currentLocationWeather = weather
     }
 
     private func loadWeather(latitude: Double, longitude: Double, name: String, country: String = "") async {
@@ -935,6 +941,12 @@ struct ContentView: View {
             }
 
             withAnimation(.smooth(duration: 0.35)) { weather = snapshot }
+            if currentLocationIsEnabled,
+               let coordinate = locationManager.coordinate,
+               abs(coordinate.latitude - latitude) < 0.0001,
+               abs(coordinate.longitude - longitude) < 0.0001 {
+                currentLocationWeather = snapshot
+            }
             lastUpdatedTimestamp = Date.now.timeIntervalSince1970
             WidgetWeatherCache.save(snapshot)
             WidgetCenter.shared.reloadAllTimelines()
@@ -1094,9 +1106,7 @@ private struct WeatherDetailSheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(22)
                     .background {
-                        if colorScheme == .dark {
-                            RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Color.black)
-                        } else {
+                        if colorScheme == .light {
                             RoundedRectangle(cornerRadius: 28, style: .continuous)
                                 .fill(LinearGradient(colors: detailPalette(title), startPoint: .topLeading, endPoint: .bottomTrailing))
                         }
@@ -1144,7 +1154,7 @@ private struct WeatherDetailSheet: View {
                             .frame(height: 150)
                         }
                         .padding(18)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                     } else if title == "UV INDEX" {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("UV exposure level").font(.headline)
@@ -1165,7 +1175,7 @@ private struct WeatherDetailSheet: View {
                             .foregroundStyle(.secondary)
                         }
                         .padding(18)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                     } else if title == "HUMIDITY" {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("Relative humidity").font(.headline)
@@ -1182,7 +1192,7 @@ private struct WeatherDetailSheet: View {
                             .foregroundStyle(.secondary)
                         }
                         .padding(18)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                     } else if title == "WIND" {
                         VStack(alignment: .leading, spacing: 12) {
                             Text("Wind speed").font(.headline)
@@ -1201,7 +1211,7 @@ private struct WeatherDetailSheet: View {
                             .foregroundStyle(.secondary)
                         }
                         .padding(18)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
@@ -1746,10 +1756,9 @@ private struct SearchPlaceRow: View {
 
 private struct CitySearchSheet: View {
     let weather: WeatherSnapshot?
+    let fallbackColorScheme: ColorScheme
     let onSelect: (GeocodingResult) async -> Void
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var systemColorScheme
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var query = ""
     @State private var results: [GeocodingResult] = []
     @State private var isSearching = false
@@ -1829,10 +1838,7 @@ private struct CitySearchSheet: View {
     }
 
     private var searchColorScheme: ColorScheme {
-        if horizontalSizeClass == .regular, let weather {
-            return AtmosWeatherTheme.colorScheme(for: weather)
-        }
-        return systemColorScheme
+        fallbackColorScheme
     }
 
     private func search(_ value: String) async {
