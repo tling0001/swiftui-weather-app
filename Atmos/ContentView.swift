@@ -248,7 +248,10 @@ struct ContentView: View {
                         : [Color(red: 0.80, green: 0.88, blue: 0.97), Color(red: 0.91, green: 0.94, blue: 0.99)],
                     startPoint: .top, endPoint: .bottom
                 )
+                .ignoresSafeArea(.container, edges: .all)
             }
+            .scrollContentBackground(.hidden)
+            .toolbarBackground(.hidden, for: .navigationBar)
             .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
                 if horizontalSizeClass != .regular {
                     Button { showingSearch = true } label: {
