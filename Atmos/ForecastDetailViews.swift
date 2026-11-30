@@ -2,12 +2,22 @@ import SwiftUI
 import Charts
 
 /// Shared atmospheric canvas for secondary pages, tuned separately for light and dark appearance.
+enum AtmosWeatherTheme {
+    static func isDark(_ weather: WeatherSnapshot) -> Bool {
+        weather.current.weatherCode >= 95 || (!weather.current.isDay && weather.current.weatherCode < 61)
+    }
+
+    static func colorScheme(for weather: WeatherSnapshot) -> ColorScheme {
+        isDark(weather) ? .dark : .light
+    }
+}
+
 struct AtmosPageBackground: View {
-    @Environment(\.colorScheme) private var colorScheme
+    let isDark: Bool
 
     var body: some View {
         Group {
-            if colorScheme == .dark {
+            if isDark {
                 LinearGradient(
                     stops: [
                         .init(color: Color(red: 0.055, green: 0.10, blue: 0.25), location: 0),
@@ -31,7 +41,7 @@ struct AtmosPageBackground: View {
         }
         .overlay(alignment: .topTrailing) {
             Circle()
-                .fill((colorScheme == .dark ? Color.cyan : Color.blue).opacity(colorScheme == .dark ? 0.10 : 0.08))
+                .fill((isDark ? Color.cyan : Color.blue).opacity(isDark ? 0.10 : 0.08))
                 .frame(width: 280, height: 280)
                 .blur(radius: 85)
                 .offset(x: 100, y: -120)
@@ -234,7 +244,8 @@ struct HourlyForecastView: View {
             .frame(maxWidth: 820)
             .frame(maxWidth: .infinity)
         }
-        .background { AtmosPageBackground() }
+        .background { AtmosPageBackground(isDark: AtmosWeatherTheme.isDark(weather)) }
+        .environment(\.colorScheme, AtmosWeatherTheme.colorScheme(for: weather))
         .navigationTitle("Hourly forecast")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -464,7 +475,8 @@ struct TenDayForecastView: View {
             .frame(maxWidth: 900)
             .frame(maxWidth: .infinity)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background { AtmosPageBackground(isDark: AtmosWeatherTheme.isDark(weather)) }
+        .environment(\.colorScheme, AtmosWeatherTheme.colorScheme(for: weather))
         .navigationTitle("10-day forecast")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -560,6 +572,8 @@ struct RadarDetailView: View {
             .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .padding()
         }
+        .background { AtmosPageBackground(isDark: AtmosWeatherTheme.isDark(weather)) }
+        .environment(\.colorScheme, AtmosWeatherTheme.colorScheme(for: weather))
         .navigationTitle("Radar")
         .navigationBarTitleDisplayMode(.inline)
         .task { await loadFrames() }
