@@ -352,6 +352,14 @@ struct ContentView: View {
         }
     }
 
+    private func hasDarkWeatherCanvas(_ weather: WeatherSnapshot) -> Bool {
+        !weather.current.isDay || weather.current.weatherCode >= 95
+    }
+
+    private func weatherCardTint(_ weather: WeatherSnapshot) -> Color {
+        hasDarkWeatherCanvas(weather) ? Color.black.opacity(0.72) : Color.white.opacity(0.48)
+    }
+
     private func hero(_ weather: WeatherSnapshot) -> some View {
         VStack(spacing: 14) {
             HStack(alignment: .center, spacing: 12) {
@@ -447,7 +455,7 @@ struct ContentView: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(colorScheme == .dark ? Color.black : Color.clear,
+        .background(weatherCardTint(weather),
                     in: RoundedRectangle(cornerRadius: 27, style: .continuous))
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
     }
@@ -498,7 +506,7 @@ struct ContentView: View {
             }
             .padding(19)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(colorScheme == .dark ? Color.black : Color.clear,
+            .background(weatherCardTint(weather),
                         in: RoundedRectangle(cornerRadius: 27, style: .continuous))
             .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 27, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
@@ -559,7 +567,10 @@ struct ContentView: View {
                 }
             }
         }
-        .contentCard()
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(weatherCardTint(weather), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 
     private func forecastCard(_ weather: WeatherSnapshot) -> some View {
@@ -722,6 +733,9 @@ struct ContentView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
+        .padding(14)
+        .background(weatherCardTint(weather), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityHint("Tap to open animated precipitation radar. The map can also be panned and zoomed.")
@@ -777,10 +791,10 @@ struct ContentView: View {
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, minHeight: 168, maxHeight: 168, alignment: .leading)
-                .background(colorScheme == .dark ? Color.black : Color(uiColor: .secondarySystemGroupedBackground), in: tileShape)
-                .overlay { tileShape.fill(palette.tint.opacity(colorScheme == .dark ? 0.08 : 0.10)) }
+                .background(weatherCardTint(weather), in: tileShape)
+                .overlay { tileShape.fill(palette.tint.opacity(hasDarkWeatherCanvas(weather) ? 0.13 : 0.16)) }
                 .glassEffect(.regular.interactive(), in: tileShape)
-                .overlay { tileShape.strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.10 : 0.045), lineWidth: 0.8) }
+                .overlay { tileShape.strokeBorder((hasDarkWeatherCanvas(weather) ? Color.white : Color.black).opacity(0.10), lineWidth: 0.8) }
                 .contentShape(tileShape)
             }
             .buttonStyle(.plain)
@@ -1493,7 +1507,7 @@ private struct AlertsListView: View {
                 }
                 .padding(14)
                 .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            } else if debugVisible {
+            } else {
                 HStack(spacing: 10) {
                     Image(systemName: "checkmark.shield").foregroundStyle(.secondary)
                     Text("No active weather alerts").font(.caption.weight(.medium)).foregroundStyle(.secondary)
@@ -1504,7 +1518,7 @@ private struct AlertsListView: View {
                 .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
         }
-        .task(id: "\\(weather.latitude),\\(weather.longitude)") { await refresh() }
+        .task(id: "\(weather.latitude),\(weather.longitude)") { await refresh() }
         .refreshable { await refresh() }
     }
 
