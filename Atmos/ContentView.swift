@@ -716,12 +716,12 @@ struct ContentView: View {
         case "PRECIPITATION":
             detail(title, value: precipitationLabel(weather.current.precipitation), symbol: "drop.fill", note: "Current amount", palette: .peach, weather: weather, dragPreview: dragPreview)
         case "WIND":
-            detail(title, value: "\(Int(weather.current.windSpeed.rounded())) \(windUnit == .mph ? "mph" : "km/h")", symbol: "wind", note: "Current wind", palette: .peach, dragPreview: dragPreview)
+            detail(title, value: "\(Int(weather.current.windSpeed.rounded())) \(windUnit == .mph ? "mph" : "km/h")", symbol: "wind", note: "Current wind", palette: .peach, weather: weather, dragPreview: dragPreview)
         case "SUNRISE & SUNSET":
             detail(title, value: clockLabel(weather.current.sunrise), symbol: "sunrise.fill",
                 note: "Sunset · \(clockLabel(weather.current.sunset))", palette: .lavender, weather: weather, dragPreview: dragPreview)
         case "UV INDEX":
-            detail(title, value: String(format: "%.0f", weather.current.uvIndex), symbol: "sun.max.fill", note: uvDescription(weather.current.uvIndex), palette: .lavender, dragPreview: dragPreview)
+            detail(title, value: String(format: "%.0f", weather.current.uvIndex), symbol: "sun.max.fill", note: uvDescription(weather.current.uvIndex), palette: .lavender, weather: weather, dragPreview: dragPreview)
         case "HUMIDITY":
             detail(title, value: "\(weather.current.humidity)%", symbol: "humidity.fill", note: "Relative humidity", palette: .mint, weather: weather, dragPreview: dragPreview)
         default:
