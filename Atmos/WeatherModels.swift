@@ -1,6 +1,6 @@
 import Foundation
 
-struct WeatherSnapshot: Sendable {
+struct WeatherSnapshot: Codable, Sendable {
     let name: String
     let country: String
     let latitude: Double
@@ -14,7 +14,7 @@ struct WeatherSnapshot: Sendable {
     }
 }
 
-struct CurrentWeather: Sendable {
+struct CurrentWeather: Codable, Sendable {
     let temperature: Double
     let feelsLike: Double
     let humidity: Int
@@ -29,7 +29,7 @@ struct CurrentWeather: Sendable {
     let uvIndex: Double
 }
 
-struct HourlyForecast: Identifiable, Sendable {
+struct HourlyForecast: Identifiable, Codable, Sendable {
     let time: String
     let temperature: Double
     let precipitationProbability: Int
@@ -42,7 +42,7 @@ struct HourlyForecast: Identifiable, Sendable {
     }
 }
 
-struct DailyForecast: Identifiable, Sendable {
+struct DailyForecast: Identifiable, Codable, Sendable {
     let date: String
     let high: Double
     let low: Double
