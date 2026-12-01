@@ -101,7 +101,9 @@ struct HourlyForecastView: View {
             }
         }
         .chartXAxis {
-            AxisMarks(values: .automatic(desiredCount: 7)) { value in
+            AxisMarks(values: hours.enumerated().compactMap { index, hour in
+                index.isMultiple(of: 6) ? hour.id : nil
+            }) { value in
                 AxisValueLabel {
                     if let time = value.as(String.self),
                        let hour = hours.first(where: { $0.id == time }) {
