@@ -230,8 +230,7 @@ struct ContentView: View {
 
     @ViewBuilder
     private var phoneSidebarContent: some View {
-        if currentLocationIsEnabled || currentLocationWeather != nil {
-            VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: 11) {
                 sidebarSectionTitle("CURRENT LOCATION", symbol: "location.circle")
                 if let currentLocationWeather {
                     NavigationLink {
@@ -269,7 +268,6 @@ struct ContentView: View {
                     }
                     .buttonStyle(.plain)
                 }
-            }
         }
 
         VStack(alignment: .leading, spacing: 11) {
