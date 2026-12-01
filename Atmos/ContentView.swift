@@ -450,7 +450,7 @@ struct ContentView: View {
                     let wide = geometry.size.width >= 720
                     ScrollView(showsIndicators: false) {
                         LazyVStack(spacing: wide ? 24 : 18) {
-                            if wide { tabletHero(weather, selectedDay: selectedTabletForecastDay) } else { hero(weather) }
+                            if wide { tabletHero(weather, selectedDay: tabletDashboardLayout == "pixel" ? selectedTabletForecastDay : nil) } else { hero(weather) }
                             AlertsListView(weather: weather, alerts: activeAlerts, errorMessage: alertsErrorMessage) { hasPriorityAlert in
                                 withAnimation(.snappy(duration: 0.25)) {
                                     suppressWeatherBrief = hasPriorityAlert
@@ -466,7 +466,7 @@ struct ContentView: View {
                                     }
                                     .frame(width: min(330, max(270, geometry.size.width * 0.31)))
                                     LazyVStack(alignment: .leading, spacing: 18) {
-                                        hourlyCard(weather, selectedDay: selectedTabletForecastDay)
+                                        hourlyCard(weather)
                                         detailsGrid(weather, columns: geometry.size.width >= 1100 ? 3 : 2)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .top)
@@ -926,8 +926,9 @@ struct ContentView: View {
             sectionHeading("10-day forecast", symbol: "calendar")
                 .foregroundStyle(.primary)
             ForEach(days) { day in
-                Button {
-                    selectTabletForecastDay(day)
+                NavigationLink {
+                    TenDayForecastView(weather: weather, temperatureUnit: temperatureUnit,
+                                       initialSelectedDayID: day.id)
                 } label: {
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 3) {
@@ -972,14 +973,11 @@ struct ContentView: View {
                     .padding(.horizontal, 13)
                     .padding(.vertical, 12)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(selectedTabletForecastDay?.id == day.id ? Color.accentColor.opacity(0.14) : Color.clear,
-                                in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Selects this day's forecast in the main view")
-                .accessibilityAddTraits(selectedTabletForecastDay?.id == day.id ? .isSelected : [])
+                .accessibilityHint("Opens this day's forecast")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
