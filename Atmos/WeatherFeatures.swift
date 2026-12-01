@@ -163,7 +163,7 @@ struct WeatherAlertsService {
         guard let url = components.url else { throw URLError(.badURL) }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
         // NWS requires a descriptive User-Agent and GeoJSON Accept header.
-        request.setValue("AtmosWeather/1.3.0 (https://github.com/tling0001/swiftui-weather-app)", forHTTPHeaderField: "User-Agent")
+        request.setValue("AtmosWeather/1.3.1 (https://github.com/tling0001/swiftui-weather-app)", forHTTPHeaderField: "User-Agent")
         request.setValue("application/geo+json", forHTTPHeaderField: "Accept")
         request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
         request.setValue("no-cache", forHTTPHeaderField: "Pragma")

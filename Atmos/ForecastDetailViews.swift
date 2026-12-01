@@ -4,7 +4,7 @@ import Charts
 /// Shared atmospheric canvas for secondary pages, tuned separately for light and dark appearance.
 enum AtmosWeatherTheme {
     static func isDark(_ weather: WeatherSnapshot) -> Bool {
-        weather.current.weatherCode >= 95 || (!weather.current.isDay && weather.current.weatherCode < 61)
+        weather.current.weatherCode >= 95 || !weather.current.isDay
     }
 
     static func colorScheme(for weather: WeatherSnapshot) -> ColorScheme {
@@ -258,7 +258,15 @@ struct HourlyForecastView: View {
 struct TenDayForecastView: View {
     let weather: WeatherSnapshot
     let temperatureUnit: TemperatureUnit
+    var initialSelectedDayID: DailyForecast.ID? = nil
     @State private var selectedDayID: DailyForecast.ID?
+
+    init(weather: WeatherSnapshot, temperatureUnit: TemperatureUnit, initialSelectedDayID: DailyForecast.ID? = nil) {
+        self.weather = weather
+        self.temperatureUnit = temperatureUnit
+        self.initialSelectedDayID = initialSelectedDayID
+        _selectedDayID = State(initialValue: initialSelectedDayID)
+    }
 
     private var selectedDay: DailyForecast? {
         weather.daily.first { $0.id == selectedDayID } ?? weather.daily.first

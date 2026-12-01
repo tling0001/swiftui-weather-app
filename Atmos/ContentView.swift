@@ -14,6 +14,8 @@ struct ContentView: View {
     @State private var currentLocationWeather: WeatherSnapshot?
     @State private var isLoading = false
     @State private var showingSearch = false
+    @State private var showingPlaceSwitcher = false
+    @State private var isFollowingCurrentLocation = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var colorScheme
     @State private var sidebarSearchQuery = ""
@@ -32,6 +34,12 @@ struct ContentView: View {
     @AppStorage("lastForecastUpdatedAt") private var lastUpdatedTimestamp = 0.0
     private var lastUpdatedAt: Date? { lastUpdatedTimestamp > 0 ? Date(timeIntervalSince1970: lastUpdatedTimestamp) : nil }
     @AppStorage("savedWeatherPlaces") private var savedPlacesJSON = "[]"
+    @AppStorage("hasCompletedInitialWeatherSelection") private var hasCompletedInitialWeatherSelection = false
+    @AppStorage("lastWeatherLatitude") private var lastWeatherLatitude = 0.0
+    @AppStorage("lastWeatherLongitude") private var lastWeatherLongitude = 0.0
+    @AppStorage("lastWeatherName") private var lastWeatherName = ""
+    @AppStorage("lastWeatherCountry") private var lastWeatherCountry = ""
+    @AppStorage("lastWeatherWasCurrentLocation") private var lastWeatherWasCurrentLocation = false
     @AppStorage("temperatureUnit") private var temperatureRaw = TemperatureUnit.fahrenheit.rawValue
     @AppStorage("windUnit") private var windRaw = WindUnit.mph.rawValue
     @AppStorage("precipitationUnit") private var precipitationRaw = PrecipitationUnit.inch.rawValue
@@ -75,35 +83,82 @@ struct ContentView: View {
             }
         }
         .task {
-            // Restore the last complete forecast immediately so a fresh install/update
-            // never opens to an empty screen while the network is warming up.
-            if weather == nil, let cached = WidgetWeatherCache.loadForecast() {
-                weather = cached
-                if lastUpdatedTimestamp == 0, let cachedAt = WidgetWeatherCache.load()?.updatedAt {
-                    lastUpdatedTimestamp = cachedAt.timeIntervalSince1970
+            if hasCompletedInitialWeatherSelection {
+                if lastWeatherWasCurrentLocation {
+                    isFollowingCurrentLocation = true
+                    if currentLocationIsEnabled {
+                        if let coordinate = locationManager.coordinate {
+                            await loadWeather(latitude: coordinate.latitude, longitude: coordinate.longitude,
+                                name: "My Location", isCurrentLocation: true)
+                        } else {
+                            if let cached = WidgetWeatherCache.loadForecast() { weather = cached }
+                            locationManager.requestLocation()
+                        }
+                    } else if let cached = WidgetWeatherCache.loadForecast() {
+                        weather = cached
+                        await reload(cached)
+                    } else {
+                        await loadDefaultWeather()
+                    }
+                } else if lastWeatherLatitude != 0 || lastWeatherLongitude != 0 {
+                    isFollowingCurrentLocation = false
+                    if let cached = WidgetWeatherCache.loadForecast(),
+                       abs(cached.latitude - lastWeatherLatitude) < 0.0001,
+                       abs(cached.longitude - lastWeatherLongitude) < 0.0001 {
+                        weather = cached
+                    }
+                    await loadWeather(latitude: lastWeatherLatitude, longitude: lastWeatherLongitude,
+                        name: lastWeatherName.isEmpty ? "Saved location" : lastWeatherName,
+                        country: lastWeatherCountry)
+                } else if let cached = WidgetWeatherCache.loadForecast() {
+                    weather = cached
+                    await reload(cached)
+                } else {
+                    await loadDefaultWeather()
                 }
-            }
-
-            if currentLocationIsEnabled {
-                locationManager.requestLocation()
-            }
-
-            if let snapshot = weather {
-                await reload(snapshot)
             } else {
-                await loadDefaultWeather()
+                isLoading = true
+                if currentLocationIsEnabled {
+                    isFollowingCurrentLocation = true
+                    if let coordinate = locationManager.coordinate {
+                        await loadWeather(latitude: coordinate.latitude, longitude: coordinate.longitude,
+                            name: "My Location", isCurrentLocation: true)
+                    } else {
+                        locationManager.requestLocation()
+                    }
+                } else {
+                    locationManager.requestLocation()
+                }
             }
         }
         .onChange(of: locationManager.coordinate?.latitude) { _, _ in
-            guard let coordinate = locationManager.coordinate else { return }
+            guard let coordinate = locationManager.coordinate,
+                  isFollowingCurrentLocation || !hasCompletedInitialWeatherSelection else { return }
             Task {
-                await loadWeather(latitude: coordinate.latitude, longitude: coordinate.longitude, name: "My Location")
+                await loadWeather(latitude: coordinate.latitude, longitude: coordinate.longitude,
+                    name: "My Location", isCurrentLocation: true)
             }
         }
         .onChange(of: locationManager.authorizationStatus) { _, status in
             if status != .authorizedAlways && status != .authorizedWhenInUse {
                 currentLocationWeather = nil
+                if !hasCompletedInitialWeatherSelection && status != .notDetermined {
+                    Task { await loadDefaultWeather() }
+                }
+            } else if isFollowingCurrentLocation {
+                locationManager.requestLocation()
             }
+        }
+        .sheet(isPresented: $showingPlaceSwitcher) {
+            PlaceSwitcherSheet(
+                currentLocation: currentLocationWeather, savedPlaces: savedPlaces,
+                temperatureUnit: temperatureUnit, windUnit: windUnit, precipitationUnit: precipitationUnit,
+                onSelectCurrent: { await selectCurrentLocation() },
+                onSelectSaved: { place in await selectSavedPlace(place) }
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(.clear)
         }
         .sheet(isPresented: $showingSearch) {
             CitySearchSheet(weather: weather, fallbackColorScheme: appColorScheme) { place in
@@ -198,6 +253,9 @@ struct ContentView: View {
             .ignoresSafeArea(.container, edges: .all)
         }
         .scrollContentBackground(.hidden)
+        .searchable(text: $sidebarSearchQuery, placement: .sidebar, prompt: "Search places")
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.words)
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -328,23 +386,8 @@ struct ContentView: View {
                         in: RoundedRectangle(cornerRadius: 17, style: .continuous))
             .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
-            .onTapGesture { showingSearch = true }
+            .onTapGesture { showingPlaceSwitcher = true }
 
-            HStack(spacing: 9) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search city or ZIP code", text: $sidebarSearchQuery)
-                    .font(.subheadline).autocorrectionDisabled().textInputAutocapitalization(.words)
-                if !sidebarSearchQuery.isEmpty {
-                    Button { sidebarSearchQuery = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Clear search")
-                }
-            }
-            .padding(.horizontal, 13).padding(.vertical, 10)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(.primary.opacity(0.07), lineWidth: 0.7) }
         }
     }
 
@@ -388,14 +431,8 @@ struct ContentView: View {
                             if !wide && !suppressWeatherBrief { weatherBrief(weather) }
                             if wide {
                                 hourlyCard(weather)
-                                HStack(alignment: .top, spacing: 18) {
-                                    detailsGrid(weather, columns: 2)
-                                        .frame(maxWidth: .infinity, alignment: .top)
-                                        .layoutPriority(2)
-                                    radarCard(weather)
-                                        .frame(maxWidth: .infinity, alignment: .top)
-                                        .layoutPriority(1)
-                                }
+                                detailsGrid(weather, columns: 3)
+                                radarCard(weather, isWide: true)
                             } else {
                                 hourlyCard(weather)
                                 forecastCard(weather)
@@ -576,49 +613,53 @@ struct ContentView: View {
                 Text("H / L").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
             }
             ForEach(Array(weather.daily.prefix(10))) { day in
-                NavigationLink {
-                    TenDayForecastView(weather: weather, temperatureUnit: temperatureUnit)
-                } label: {
-                    HStack(spacing: 10) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(day.dayLabel == "Today" ? "Today" : String(day.dayLabel.prefix(3)))
-                                .font(.subheadline.weight(day.dayLabel == "Today" ? .semibold : .medium))
-                                .foregroundStyle(.primary)
-                            Text(WeatherSymbol.description(for: day.weatherCode))
-                                .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        .frame(width: 76, alignment: .leading)
-                        Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
-                            .modifier(WeatherConditionSymbolStyle(weatherCode: day.weatherCode))
-                            .font(.system(size: 21)).frame(width: 27)
-                        Spacer(minLength: 2)
-                        if day.precipitationProbability > 0 {
-                            Text("\(day.precipitationProbability)%")
-                                .font(.caption2.weight(.medium)).foregroundStyle(.cyan)
-                                .frame(width: 32, alignment: .trailing)
-                        } else { Color.clear.frame(width: 32) }
-                        VStack(alignment: .trailing, spacing: 2) {
-                            Text("\(Int(day.high.rounded()))°").font(.subheadline.weight(.semibold))
-                                .monospacedDigit().foregroundStyle(.primary)
-                            Text("\(Int(day.low.rounded()))°").font(.caption)
-                                .monospacedDigit().foregroundStyle(.secondary)
-                        }
-                        .frame(width: 34, alignment: .trailing)
+                if day.dayLabel == "Today" {
+                    tabletSidebarForecastRow(day, selected: true)
+                } else {
+                    NavigationLink {
+                        TenDayForecastView(weather: weather, temperatureUnit: temperatureUnit,
+                            initialSelectedDayID: day.id)
+                    } label: {
+                        tabletSidebarForecastRow(day, selected: false)
                     }
-                    .padding(.horizontal, 10).padding(.vertical, 10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background {
-                        if day.dayLabel == "Today" {
-                            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                                .fill(Color.accentColor.opacity(sidebarColorScheme == .dark ? 0.24 : 0.14))
-                        }
-                    }
-                    .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
         }
         .padding(.top, 3)
+    }
+
+    private func tabletSidebarForecastRow(_ day: DailyForecast, selected: Bool) -> some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(day.dayLabel == "Today" ? "Today" : String(day.dayLabel.prefix(3)))
+                    .font(.subheadline.weight(selected ? .semibold : .medium)).foregroundStyle(.primary)
+                Text(WeatherSymbol.description(for: day.weatherCode))
+                    .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            }.frame(width: 76, alignment: .leading)
+            Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
+                .modifier(WeatherConditionSymbolStyle(weatherCode: day.weatherCode))
+                .font(.system(size: 21)).frame(width: 27)
+            Spacer(minLength: 2)
+            if day.precipitationProbability > 0 {
+                Text("\(day.precipitationProbability)%").font(.caption2.weight(.medium))
+                    .foregroundStyle(.cyan).frame(width: 32, alignment: .trailing)
+            } else { Color.clear.frame(width: 32) }
+            VStack(alignment: .trailing, spacing: 2) {
+                Text("\(Int(day.high.rounded()))°").font(.subheadline.weight(.semibold))
+                    .monospacedDigit().foregroundStyle(.primary)
+                Text("\(Int(day.low.rounded()))°").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            }.frame(width: 34, alignment: .trailing)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            if selected {
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .fill(Color.accentColor.opacity(sidebarColorScheme == .dark ? 0.24 : 0.14))
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
     }
 
     private func hero(_ weather: WeatherSnapshot) -> some View {
@@ -1013,25 +1054,25 @@ struct ContentView: View {
         }
     }
 
-    private func radarCard(_ weather: WeatherSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionHeading("Precipitation radar", symbol: "map")
-                .foregroundStyle(.primary)
+    private func radarCard(_ weather: WeatherSnapshot, isWide: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionHeading("Precipitation radar", symbol: "map").foregroundStyle(.primary)
             RainRadarMap(
                 coordinate: CLLocationCoordinate2D(latitude: weather.latitude, longitude: weather.longitude),
                 onTap: { showingRadarDetails = true }
             )
-                .frame(maxWidth: .infinity, minHeight: 250, maxHeight: 300)
-                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .frame(maxWidth: .infinity)
+            .frame(height: isWide ? 390 : 260)
+            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
             Text("Tap the map for radar details. Pan and zoom to explore nearby precipitation.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(.secondary)
         }
-        .padding(14)
+        .padding(isWide ? 20 : 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .accessibilityElement(children: .contain)
-        .accessibilityHint("Tap to open animated precipitation radar. The map can also be panned and zoomed.")
+        .accessibilityHint("Tap the map for radar details. The map can also be panned and zoomed.")
     }
 
     private func sidebarSectionTitle(_ title: String, symbol: String) -> some View {
@@ -1165,7 +1206,25 @@ struct ContentView: View {
     }
 
     @MainActor
+    private func selectCurrentLocation() async {
+        isFollowingCurrentLocation = true
+        if let coordinate = locationManager.coordinate {
+            await loadWeather(latitude: coordinate.latitude, longitude: coordinate.longitude,
+                name: "My Location", isCurrentLocation: true)
+        } else {
+            locationManager.requestLocation()
+        }
+    }
+
+    private func selectSavedPlace(_ place: SavedWeatherPlace) async {
+        isFollowingCurrentLocation = false
+        await loadWeather(latitude: place.latitude, longitude: place.longitude,
+            name: place.name, country: place.country)
+        navigationResetID = UUID()
+    }
+
     private func selectSearchPlace(_ place: GeocodingResult) async {
+        isFollowingCurrentLocation = false
         await loadWeather(latitude: place.latitude, longitude: place.longitude,
             name: place.name, country: place.country ?? "")
         let saved = SavedWeatherPlace(place)
@@ -1176,10 +1235,11 @@ struct ContentView: View {
     }
 
     private func loadDefaultWeather() async {
+        isFollowingCurrentLocation = false
         await loadWeather(latitude: 34.1808, longitude: -118.3090, name: "Burbank", country: "United States")
     }
 
-    private func loadWeather(latitude: Double, longitude: Double, name: String, country: String = "") async {
+    private func loadWeather(latitude: Double, longitude: Double, name: String, country: String = "", isCurrentLocation: Bool = false) async {
         let requestID = UUID()
         let alertID = UUID()
         let hasMatchingCachedWeather = weather.map {
@@ -1212,6 +1272,12 @@ struct ContentView: View {
             }
 
             withAnimation(.smooth(duration: 0.35)) { weather = snapshot }
+            lastWeatherLatitude = latitude
+            lastWeatherLongitude = longitude
+            lastWeatherName = name
+            lastWeatherCountry = country
+            lastWeatherWasCurrentLocation = isCurrentLocation
+            hasCompletedInitialWeatherSelection = true
             if currentLocationIsEnabled,
                let coordinate = locationManager.coordinate,
                abs(coordinate.latitude - latitude) < 0.0001,
@@ -2026,6 +2092,69 @@ private struct SearchPlaceRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+}
+
+private struct PlaceSwitcherSheet: View {
+    let currentLocation: WeatherSnapshot?
+    let savedPlaces: [SavedWeatherPlace]
+    let temperatureUnit: TemperatureUnit
+    let windUnit: WindUnit
+    let precipitationUnit: PrecipitationUnit
+    let onSelectCurrent: () async -> Void
+    let onSelectSaved: (SavedWeatherPlace) async -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView(showsIndicators: false) {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    Text("CURRENT LOCATION").font(.caption.weight(.semibold)).tracking(0.65)
+                        .foregroundStyle(.secondary).padding(.horizontal, 5).padding(.top, 8)
+                    Button {
+                        Task { await onSelectCurrent(); dismiss() }
+                    } label: {
+                        if let currentLocation {
+                            SavedCityRow(
+                                place: SavedWeatherPlace(name: currentLocation.name, country: currentLocation.country,
+                                    latitude: currentLocation.latitude, longitude: currentLocation.longitude),
+                                temperatureUnit: temperatureUnit, windUnit: windUnit,
+                                precipitationUnit: precipitationUnit
+                            )
+                        } else {
+                            HStack(spacing: 12) {
+                                Image(systemName: "location.fill").font(.title2).frame(width: 40)
+                                Text("Use current location").font(.headline)
+                                Spacer()
+                                Image(systemName: "location.circle").font(.title2).foregroundStyle(.secondary)
+                            }
+                            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                            .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        }
+                    }.buttonStyle(.plain)
+
+                    Text("SAVED LOCATIONS").font(.caption.weight(.semibold)).tracking(0.65)
+                        .foregroundStyle(.secondary).padding(.horizontal, 5).padding(.top, 8)
+                    if savedPlaces.isEmpty {
+                        ContentUnavailableView("No saved locations", systemImage: "mappin.and.ellipse",
+                            description: Text("Search for a city to add it here.")).frame(minHeight: 150)
+                    } else {
+                        ForEach(savedPlaces) { place in
+                            Button { Task { await onSelectSaved(place); dismiss() } } label: {
+                                SavedCityRow(place: place, temperatureUnit: temperatureUnit,
+                                    windUnit: windUnit, precipitationUnit: precipitationUnit)
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(.horizontal, 18).padding(.bottom, 28)
+                .frame(maxWidth: 680).frame(maxWidth: .infinity)
+            }
+            .background { AtmosPageBackground(isDark: currentLocation.map { AtmosWeatherTheme.isDark($0) } ?? false) }
+            .navigationTitle("Choose a location").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+        }
+        .environment(\.colorScheme, currentLocation.map { AtmosWeatherTheme.colorScheme(for: $0) } ?? .light)
     }
 }
 
