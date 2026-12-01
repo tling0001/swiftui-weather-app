@@ -123,24 +123,6 @@ struct ContentView: View {
     private var sidebarContent: some View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 22) {
-                    HStack(alignment: .center) {
-                        Spacer()
-                        NavigationLink {
-                            settingsView
-                                .environment(\.colorScheme, appColorScheme)
-                        } label: {
-                            Image(systemName: "gearshape")
-                                .font(.system(size: 17, weight: .semibold))
-                                .foregroundStyle(.primary)
-                                .frame(width: 42, height: 42)
-                                .glassEffect(.clear.interactive(), in: Circle())
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Settings")
-                    }
-                    .padding(.top, 8)
-
                     if horizontalSizeClass != .regular || sidebarSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     VStack(alignment: .leading, spacing: 11) {
                         sidebarSectionTitle("CURRENT LOCATION", symbol: "location.circle")
@@ -278,6 +260,18 @@ struct ContentView: View {
             }
             .scrollContentBackground(.hidden)
             .toolbarBackground(.hidden, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    NavigationLink {
+                        settingsView
+                            .environment(\.colorScheme, sidebarColorScheme)
+                    } label: {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 17, weight: .semibold))
+                    }
+                    .accessibilityLabel("Settings")
+                }
+            }
             .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
                 if horizontalSizeClass != .regular {
                     Button { showingSearch = true } label: {
@@ -863,22 +857,28 @@ struct ContentView: View {
     private var settingsView: some View {
         Form {
             Section("Temperature") {
-                Picker("Temperature", selection: $temperatureRaw) {
+                Picker("", selection: $temperatureRaw) {
                     ForEach(TemperatureUnit.allCases) { unit in Text(unit.title).tag(unit.rawValue) }
                 }
                 .pickerStyle(.inline)
+                .labelsHidden()
+                .accessibilityLabel("Temperature")
             }
             Section("Wind speed") {
-                Picker("Wind", selection: $windRaw) {
+                Picker("", selection: $windRaw) {
                     ForEach(WindUnit.allCases) { unit in Text(unit.title).tag(unit.rawValue) }
                 }
                 .pickerStyle(.inline)
+                .labelsHidden()
+                .accessibilityLabel("Wind speed")
             }
             Section("Precipitation") {
-                Picker("Precipitation", selection: $precipitationRaw) {
+                Picker("", selection: $precipitationRaw) {
                     ForEach(PrecipitationUnit.allCases) { unit in Text(unit.title).tag(unit.rawValue) }
                 }
                 .pickerStyle(.inline)
+                .labelsHidden()
+                .accessibilityLabel("Precipitation")
             }
             Section("About Atmos") {
                 LabeledContent("Weather data", value: "Open-Meteo")
@@ -888,7 +888,7 @@ struct ContentView: View {
             }
         }
         .scrollContentBackground(.hidden)
-        .background { AtmosPageBackground(isDark: appColorScheme == .dark) }
+         .background { AtmosPageBackground(isDark: dashboardColorScheme == .dark) }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.large)
     }
@@ -1874,7 +1874,7 @@ private struct CitySearchSheet: View {
     }
 
     private var searchColorScheme: ColorScheme {
-        fallbackColorScheme
+        weather.map { AtmosWeatherTheme.colorScheme(for: $0) } ?? fallbackColorScheme
     }
 
     private func search(_ value: String) async {
