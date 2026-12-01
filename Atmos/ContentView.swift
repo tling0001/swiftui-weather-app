@@ -50,7 +50,6 @@ struct ContentView: View {
         NavigationSplitView {
             sidebarContent
                 .environment(\.colorScheme, sidebarColorScheme)
-                .modifier(SidebarSearchPresentation(isEnabled: horizontalSizeClass == .regular, query: $sidebarSearchQuery))
                 .task(id: sidebarSearchQuery) {
                     guard horizontalSizeClass == .regular else { return }
                     await searchSidebarPlaces(sidebarSearchQuery)
