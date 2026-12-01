@@ -150,7 +150,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showingPlaceSwitcher) {
             PlaceSwitcherSheet(
-                currentLocation: currentLocationWeather, savedPlaces: savedPlaces,
+                currentLocation: currentLocationWeather ?? (lastWeatherWasCurrentLocation ? weather : nil), savedPlaces: savedPlaces,
                 temperatureUnit: temperatureUnit, windUnit: windUnit, precipitationUnit: precipitationUnit,
                 fallbackColorScheme: dashboardColorScheme,
                 onSelectCurrent: { await selectCurrentLocation() },
@@ -1240,6 +1240,7 @@ struct ContentView: View {
     }
 
     private func loadWeather(latitude: Double, longitude: Double, name: String, country: String = "", isCurrentLocation: Bool = false) async {
+        isFollowingCurrentLocation = isCurrentLocation
         let requestID = UUID()
         let alertID = UUID()
         let hasMatchingCachedWeather = weather.map {
