@@ -1196,7 +1196,7 @@ struct ContentView: View {
             }
         }
         .scrollContentBackground(.hidden)
-         .background { AtmosPageBackground(isDark: dashboardColorScheme == .dark) }
+         .background { AtmosPageBackground(isDark: dashboardColorScheme == .dark, weatherCode: weather?.current.weatherCode ?? 0) }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.large)
     }
@@ -1602,7 +1602,7 @@ private struct WeatherDetailSheet: View {
                     ], startPoint: .top, endPoint: .bottom)
                 }
             }
-            .background { AtmosPageBackground(isDark: AtmosWeatherTheme.isDark(weather)) }
+            .background { AtmosPageBackground(isDark: AtmosWeatherTheme.isDark(weather), weatherCode: weather.current.weatherCode) }
             .environment(\.colorScheme, AtmosWeatherTheme.colorScheme(for: weather))
             .navigationTitle(displayTitle)
             .navigationBarTitleDisplayMode(.inline)
@@ -2181,7 +2181,7 @@ private struct PlaceSwitcherSheet: View {
                 .padding(.horizontal, 18).padding(.bottom, 28)
                 .frame(maxWidth: 680).frame(maxWidth: .infinity)
             }
-            .background { AtmosPageBackground(isDark: currentLocation.map { AtmosWeatherTheme.isDark($0) } ?? (fallbackColorScheme == .dark)) }
+            .background { AtmosPageBackground(isDark: currentLocation.map { AtmosWeatherTheme.isDark($0) } ?? (fallbackColorScheme == .dark), weatherCode: currentLocation?.current.weatherCode ?? 0) }
             .navigationTitle("Choose a location").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
         }

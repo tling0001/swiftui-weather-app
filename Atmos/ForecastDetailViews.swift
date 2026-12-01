@@ -14,6 +14,7 @@ enum AtmosWeatherTheme {
 
 struct AtmosPageBackground: View {
     let isDark: Bool
+    var weatherCode: Int = 0
 
     var body: some View {
         Group {
@@ -23,6 +24,16 @@ struct AtmosPageBackground: View {
                         .init(color: Color(red: 0.055, green: 0.10, blue: 0.25), location: 0),
                         .init(color: Color(red: 0.075, green: 0.13, blue: 0.32), location: 0.48),
                         .init(color: Color(red: 0.025, green: 0.045, blue: 0.13), location: 1)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            } else if (51...67).contains(weatherCode) || (80...82).contains(weatherCode) {
+                LinearGradient(
+                    stops: [
+                        .init(color: Color(red: 0.55, green: 0.60, blue: 0.67), location: 0),
+                        .init(color: Color(red: 0.66, green: 0.70, blue: 0.76), location: 0.48),
+                        .init(color: Color(red: 0.76, green: 0.78, blue: 0.82), location: 1)
                     ],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
