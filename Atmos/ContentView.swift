@@ -23,6 +23,7 @@ struct ContentView: View {
     @State private var selectedWeatherDetail: String?
     @State private var draggedWeatherDetail: String?
     @State private var draggedPlaceID: String?
+    @State private var isSavedLocationsExpanded = false
     @State private var navigationResetID = UUID()
     @AppStorage("weatherDetailsOrder") private var weatherDetailsOrderJSON = "[]"
     @State private var errorMessage: String?
@@ -54,7 +55,7 @@ struct ContentView: View {
                     guard horizontalSizeClass == .regular else { return }
                     await searchSidebarPlaces(sidebarSearchQuery)
                 }
-                .navigationSplitViewColumnWidth(min: 275, ideal: 320, max: 380)
+                .navigationSplitViewColumnWidth(min: 270, ideal: 292, max: 340)
         } detail: {
             NavigationStack {
                 dashboard
@@ -122,176 +123,254 @@ struct ContentView: View {
     }
 
     private var sidebarContent: some View {
-            ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 22) {
-                    if horizontalSizeClass != .regular || sidebarSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    VStack(alignment: .leading, spacing: 11) {
-                        sidebarSectionTitle("CURRENT LOCATION", symbol: "location.circle")
-                        if let currentLocationWeather {
-                            NavigationLink {
-                                dashboard.task {
-                                    weather = currentLocationWeather
-                                }
-                            } label: {
-                                HStack(spacing: 13) {
-                                    Image(systemName: WeatherSymbol.symbol(for: currentLocationWeather.current.weatherCode, isDay: currentLocationWeather.current.isDay))
-                                        .modifier(WeatherConditionSymbolStyle(weatherCode: currentLocationWeather.current.weatherCode))
-                                        .font(.system(size: 31))
-                                        .frame(width: 42, height: 42)
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(currentLocationWeather.name).font(.headline).lineLimit(1)
-                                        Text(WeatherSymbol.description(for: currentLocationWeather.current.weatherCode))
-                                            .font(.subheadline).foregroundStyle(.secondary)
-                                        
-                                        WeatherAlertStatus(latitude: currentLocationWeather.latitude, longitude: currentLocationWeather.longitude)
-                                        Text("H: \(Int(currentLocationWeather.current.high.rounded()))°  L: \(Int(currentLocationWeather.current.low.rounded()))°")
-                                            .font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    Spacer(minLength: 4)
-                                    Text("\(Int(currentLocationWeather.current.temperature.rounded()))\(temperatureUnit.symbol)")
-                                        .font(.system(size: 29, weight: .regular, design: .rounded))
-                                        .monospacedDigit()
-                                }
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 15)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(sidebarColorScheme == .dark ? Color(red: 0.035, green: 0.055, blue: 0.16) : Color.clear,
-                                            in: RoundedRectangle(cornerRadius: 25, style: .continuous))
-                                .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 25, style: .continuous))
-                                .contentShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 18) {
+                if horizontalSizeClass == .regular {
+                    if let weather {
+                        tabletSidebarLocationHeader(weather)
+                        if sidebarSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            tabletSidebarForecast(weather)
                         } else {
-                            NavigationLink {
-                                dashboard.task { locationManager.requestLocation() }
-                            } label: {
-                                Label("Use current location", systemImage: "location.fill")
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(16)
-                                    .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 25, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
+                            tabletSidebarSearchResults
                         }
-                    }
-
-                    }
-                    VStack(alignment: .leading, spacing: 11) {
-                        if horizontalSizeClass == .regular && !sidebarSearchQuery.isEmpty {
-                            HStack {
-                                sidebarSectionTitle("SEARCH RESULTS", symbol: "magnifyingglass")
-                                Spacer()
-                                if isSearchingSidebar { ProgressView().controlSize(.small) }
-                            }
-                            if let sidebarSearchError {
-                                ContentUnavailableView(sidebarSearchError, systemImage: "location.slash").frame(minHeight: 120)
-                            } else if sidebarSearchResults.isEmpty && !isSearchingSidebar {
-                                ContentUnavailableView("No places found", systemImage: "map",
-                                    description: Text("Try another city or ZIP code.")).frame(minHeight: 120)
-                            } else {
-                                ForEach(sidebarSearchResults) { place in
-                                    Button { Task { await selectSearchPlace(place) } } label: {
-                                        SearchPlaceRow(place: place)
+                        DisclosureGroup(isExpanded: $isSavedLocationsExpanded) {
+                            VStack(spacing: 9) {
+                                ForEach(savedPlaces) { place in
+                                    NavigationLink {
+                                        dashboard.task {
+                                            await loadWeather(latitude: place.latitude, longitude: place.longitude,
+                                                name: place.name, country: place.country)
+                                        }
+                                    } label: {
+                                        SavedCityRow(place: place, temperatureUnit: temperatureUnit,
+                                            windUnit: windUnit, precipitationUnit: precipitationUnit)
+                                            .opacity(draggedPlaceID == place.id ? 0.35 : 1)
                                     }
                                     .buttonStyle(.plain)
-                                }
-                            }
-                        } else {
-                    VStack(alignment: .leading, spacing: 11) {
-                        HStack {
-                            sidebarSectionTitle("SAVED LOCATIONS", symbol: "mappin.and.ellipse")
-                            Spacer()
-                            Text("\(savedPlaces.count)")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        if savedPlaces.isEmpty {
-                            ContentUnavailableView("No saved locations", systemImage: "mappin.and.ellipse",
-                                description: Text("Add cities to keep an eye on their weather."))
-                                .frame(minHeight: 150)
-                        } else {
-                            ForEach(savedPlaces) { place in
-                                NavigationLink {
-                                    dashboard.task {
-                                        await loadWeather(latitude: place.latitude, longitude: place.longitude,
-                                            name: place.name, country: place.country)
-                                    }
-                                } label: {
-                                    SavedCityRow(
-                                        place: place,
-                                        temperatureUnit: temperatureUnit,
-                                        windUnit: windUnit,
-                                        precipitationUnit: precipitationUnit
-                                    )
-                                    .opacity(draggedPlaceID == place.id ? 0.35 : 1)
-                                }
-                                .buttonStyle(.plain)
-                                .onDrag {
-                                    draggedPlaceID = place.id
-                                    return NSItemProvider(object: place.id as NSString)
-                                } preview: {
-                                    SavedPlaceDragPreview(place: place)
-                                }
-                                .onDrop(of: [UTType.text], delegate: SavedPlaceReorderDelegate(
-                                    itemID: place.id,
-                                    places: Binding(get: { savedPlaces }, set: { save($0) }),
-                                    draggedPlaceID: $draggedPlaceID
-                                ))
-                                .contextMenu {
-                                    Button(role: .destructive) { remove(place) } label: {
-                                        Label("Remove location", systemImage: "trash")
+                                    .onDrag {
+                                        draggedPlaceID = place.id
+                                        return NSItemProvider(object: place.id as NSString)
+                                    } preview: { SavedPlaceDragPreview(place: place) }
+                                    .onDrop(of: [UTType.text], delegate: SavedPlaceReorderDelegate(
+                                        itemID: place.id,
+                                        places: Binding(get: { savedPlaces }, set: { save($0) }),
+                                        draggedPlaceID: $draggedPlaceID
+                                    ))
+                                    .contextMenu {
+                                        Button(role: .destructive) { remove(place) } label: {
+                                            Label("Remove location", systemImage: "trash")
+                                        }
                                     }
                                 }
                             }
+                            .padding(.top, 10)
+                        } label: {
+                            HStack {
+                                Label("Saved locations", systemImage: "mappin.and.ellipse")
+                                    .font(.subheadline.weight(.semibold))
+                                Spacer()
+                                Text("\(savedPlaces.count)")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(.tertiary)
+                            }
                         }
+                        .tint(.secondary)
+                        .padding(.top, 3)
+                    } else if isLoading {
+                        ProgressView("Loading forecast…")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 40)
                     }
-                        }
-                    }
-                    if horizontalSizeClass == .regular, let weather {
-                        tabletSidebarForecast(weather)
-                    }
+                } else {
+                    phoneSidebarContent
                 }
-                .padding(.horizontal, 14)
-                .padding(.bottom, 24)
             }
-            .background {
-                LinearGradient(
-                    colors: sidebarColorScheme == .dark
-                        ? [Color(red: 0.025, green: 0.035, blue: 0.12), Color(red: 0.055, green: 0.075, blue: 0.22)]
-                        : [Color(red: 0.80, green: 0.88, blue: 0.97), Color(red: 0.91, green: 0.94, blue: 0.99)],
-                    startPoint: .top, endPoint: .bottom
-                )
-                .ignoresSafeArea(.container, edges: .all)
+            .padding(.horizontal, horizontalSizeClass == .regular ? 12 : 14)
+            .padding(.top, horizontalSizeClass == .regular ? 10 : 0)
+            .padding(.bottom, 24)
+        }
+        .background {
+            LinearGradient(
+                colors: sidebarColorScheme == .dark
+                    ? [Color(red: 0.025, green: 0.035, blue: 0.12), Color(red: 0.055, green: 0.075, blue: 0.22)]
+                    : [Color(red: 0.80, green: 0.88, blue: 0.97), Color(red: 0.91, green: 0.94, blue: 0.99)],
+                startPoint: .top, endPoint: .bottom
+            )
+            .ignoresSafeArea(.container, edges: .all)
+        }
+        .scrollContentBackground(.hidden)
+        .toolbarBackground(.hidden, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                NavigationLink {
+                    settingsView.environment(\.colorScheme, sidebarColorScheme)
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.system(size: 17, weight: .semibold))
+                }
+                .accessibilityLabel("Settings")
             }
-            .scrollContentBackground(.hidden)
-            .toolbarBackground(.hidden, for: .navigationBar)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+        }
+        .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
+            if horizontalSizeClass != .regular {
+                Button { showingSearch = true } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 21, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 58, height: 58)
+                        .glassEffect(.clear.interactive(), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Search places")
+                .padding(.trailing, 20)
+                .padding(.bottom, 12)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var phoneSidebarContent: some View {
+        if currentLocationIsEnabled || currentLocationWeather != nil {
+            VStack(alignment: .leading, spacing: 11) {
+                sidebarSectionTitle("CURRENT LOCATION", symbol: "location.circle")
+                if let currentLocationWeather {
                     NavigationLink {
-                        settingsView
-                            .environment(\.colorScheme, sidebarColorScheme)
+                        dashboard.task { weather = currentLocationWeather }
                     } label: {
-                        Image(systemName: "gearshape")
-                            .font(.system(size: 17, weight: .semibold))
-                    }
-                    .accessibilityLabel("Settings")
-                }
-            }
-            .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
-                if horizontalSizeClass != .regular {
-                    Button { showingSearch = true } label: {
-                        Image(systemName: "magnifyingglass")
-                            .font(.system(size: 21, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .frame(width: 58, height: 58)
-                            .glassEffect(.clear.interactive(), in: Circle())
+                        HStack(spacing: 13) {
+                            Image(systemName: WeatherSymbol.symbol(for: currentLocationWeather.current.weatherCode, isDay: currentLocationWeather.current.isDay))
+                                .modifier(WeatherConditionSymbolStyle(weatherCode: currentLocationWeather.current.weatherCode))
+                                .font(.system(size: 31))
+                                .frame(width: 42, height: 42)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(currentLocationWeather.name).font(.headline).lineLimit(1)
+                                Text(WeatherSymbol.description(for: currentLocationWeather.current.weatherCode))
+                                    .font(.subheadline).foregroundStyle(.secondary)
+                                WeatherAlertStatus(latitude: currentLocationWeather.latitude, longitude: currentLocationWeather.longitude)
+                                Text("H: \(Int(currentLocationWeather.current.high.rounded()))°  L: \(Int(currentLocationWeather.current.low.rounded()))°")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 4)
+                            Text("\(Int(currentLocationWeather.current.temperature.rounded()))\(temperatureUnit.symbol)")
+                                .font(.system(size: 29, weight: .regular, design: .rounded))
+                                .monospacedDigit()
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 25, style: .continuous))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Search places")
-                    .padding(.trailing, 20)
-                    .padding(.bottom, 12)
+                } else {
+                    Button { locationManager.requestLocation() } label: {
+                        Label("Use current location", systemImage: "location.fill")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(16)
+                            .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 25, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
                 }
             }
+        }
 
+        VStack(alignment: .leading, spacing: 11) {
+            HStack {
+                sidebarSectionTitle("SAVED LOCATIONS", symbol: "mappin.and.ellipse")
+                Spacer()
+                Text("\(savedPlaces.count)").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            if savedPlaces.isEmpty {
+                ContentUnavailableView("No saved locations", systemImage: "mappin.and.ellipse",
+                    description: Text("Add cities to keep an eye on their weather."))
+                    .frame(minHeight: 150)
+            } else {
+                ForEach(savedPlaces) { place in
+                    NavigationLink {
+                        dashboard.task {
+                            await loadWeather(latitude: place.latitude, longitude: place.longitude,
+                                name: place.name, country: place.country)
+                        }
+                    } label: {
+                        SavedCityRow(place: place, temperatureUnit: temperatureUnit,
+                            windUnit: windUnit, precipitationUnit: precipitationUnit)
+                            .opacity(draggedPlaceID == place.id ? 0.35 : 1)
+                    }
+                    .buttonStyle(.plain)
+                    .onDrag {
+                        draggedPlaceID = place.id
+                        return NSItemProvider(object: place.id as NSString)
+                    } preview: { SavedPlaceDragPreview(place: place) }
+                    .onDrop(of: [UTType.text], delegate: SavedPlaceReorderDelegate(
+                        itemID: place.id,
+                        places: Binding(get: { savedPlaces }, set: { save($0) }),
+                        draggedPlaceID: $draggedPlaceID
+                    ))
+                    .contextMenu {
+                        Button(role: .destructive) { remove(place) } label: {
+                            Label("Remove location", systemImage: "trash")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func tabletSidebarLocationHeader(_ weather: WeatherSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 9) {
+                Image(systemName: "location.fill").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(weather.locationTitle).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text("Current forecast").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.down").font(.caption.weight(.bold)).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(sidebarColorScheme == .dark ? Color.white.opacity(0.07) : Color.white.opacity(0.55),
+                        in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 17, style: .continuous))
+            .onTapGesture { showingSearch = true }
+
+            HStack(spacing: 9) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Search city or ZIP code", text: $sidebarSearchQuery)
+                    .font(.subheadline).autocorrectionDisabled().textInputAutocapitalization(.words)
+                if !sidebarSearchQuery.isEmpty {
+                    Button { sidebarSearchQuery = "" } label: {
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Clear search")
+                }
+            }
+            .padding(.horizontal, 13).padding(.vertical, 10)
+            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(.primary.opacity(0.07), lineWidth: 0.7) }
+        }
+    }
+
+    @ViewBuilder
+    private var tabletSidebarSearchResults: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                sidebarSectionTitle("PLACES", symbol: "magnifyingglass")
+                Spacer()
+                if isSearchingSidebar { ProgressView().controlSize(.small) }
+            }
+            if let sidebarSearchError {
+                ContentUnavailableView(sidebarSearchError, systemImage: "location.slash").frame(minHeight: 120)
+            } else if sidebarSearchResults.isEmpty && !isSearchingSidebar {
+                ContentUnavailableView("No places found", systemImage: "map",
+                    description: Text("Try another city or ZIP code.")).frame(minHeight: 120)
+            } else {
+                ForEach(sidebarSearchResults) { place in
+                    Button { Task { await selectSearchPlace(place) } } label: { SearchPlaceRow(place: place) }
+                        .buttonStyle(.plain)
+                }
+            }
+        }
     }
 
     private var dashboard: some View {
@@ -312,8 +391,14 @@ struct ContentView: View {
                             if !wide && !suppressWeatherBrief { weatherBrief(weather) }
                             if wide {
                                 hourlyCard(weather)
-                                detailsGrid(weather, columns: 3)
-                                radarCard(weather)
+                                HStack(alignment: .top, spacing: 18) {
+                                    detailsGrid(weather, columns: 2)
+                                        .frame(maxWidth: .infinity, alignment: .top)
+                                        .layoutPriority(2)
+                                    radarCard(weather)
+                                        .frame(maxWidth: .infinity, alignment: .top)
+                                        .layoutPriority(1)
+                                }
                             } else {
                                 hourlyCard(weather)
                                 forecastCard(weather)
@@ -412,97 +497,131 @@ struct ContentView: View {
     }
 
     private func tabletHero(_ weather: WeatherSnapshot) -> some View {
-        HStack(alignment: .center, spacing: 28) {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 10) {
-                    Text(weather.locationTitle)
-                        .font(.title2.weight(.semibold))
-                        .lineLimit(1)
-                    Button { toggleSaved(weather) } label: {
-                        Image(systemName: isSaved(weather) ? "star.fill" : "star")
-                            .font(.title3)
-                            .frame(width: 38, height: 38)
-                            .glassEffect(.clear.interactive(), in: Circle())
-                            .contentTransition(.symbolEffect(.replace))
+        let dark = hasDarkWeatherCanvas(weather)
+        return ZStack(alignment: .leading) {
+            WeatherBackdrop(isDay: weather.current.isDay, code: weather.current.weatherCode)
+            LinearGradient(
+                colors: dark
+                    ? [Color.black.opacity(0.20), Color.black.opacity(0.05), Color.black.opacity(0.38)]
+                    : [Color.white.opacity(0.08), Color.white.opacity(0.02), Color.black.opacity(0.10)],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            )
+            Circle()
+                .fill((dark ? Color.white : Color.yellow).opacity(0.10))
+                .frame(width: 270, height: 270).blur(radius: 35).offset(x: 420, y: -80)
+            Image(systemName: WeatherSymbol.symbol(for: weather.current.weatherCode, isDay: weather.current.isDay))
+                .modifier(WeatherConditionSymbolStyle(weatherCode: weather.current.weatherCode))
+                .font(.system(size: 210, weight: .ultraLight))
+                .opacity(0.12).rotationEffect(.degrees(-8)).offset(x: 480, y: 42)
+                .accessibilityHidden(true)
+
+            HStack(alignment: .center, spacing: 24) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        Text(weather.locationTitle).font(.title2.weight(.semibold)).lineLimit(1)
+                        Button { toggleSaved(weather) } label: {
+                            Image(systemName: isSaved(weather) ? "star.fill" : "star")
+                                .font(.title3).frame(width: 38, height: 38)
+                                .glassEffect(.clear.interactive(), in: Circle())
+                                .contentTransition(.symbolEffect(.replace))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(isSaved(weather) ? "Remove from saved places" : "Save this place")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(isSaved(weather) ? "Remove from saved places" : "Save this place")
-                }
-                Text(lastUpdatedAt.map { "Updated \($0.formatted(date: .omitted, time: .shortened))" } ?? "Updating forecast…")
-                    .font(.caption)
-                    .foregroundStyle(hasDarkWeatherCanvas(weather) ? Color.white.opacity(0.76) : Color.primary.opacity(0.65))
-                HStack(alignment: .firstTextBaseline, spacing: 14) {
-                    Text("\(Int(weather.current.temperature.rounded()))°")
-                        .font(.system(size: 94, weight: .light, design: .rounded))
-                        .monospacedDigit()
-                        .minimumScaleFactor(0.6)
-                        .lineLimit(1)
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("Feels like \(Int(weather.current.feelsLike.rounded()))°")
-                            .font(.title3)
-                        Text("H: \(Int(weather.current.high.rounded()))°  ·  L: \(Int(weather.current.low.rounded()))°")
-                            .font(.subheadline)
-                            .foregroundStyle(hasDarkWeatherCanvas(weather) ? Color.white.opacity(0.78) : Color.primary.opacity(0.72))
+                    Text(lastUpdatedAt.map { "Updated \($0.formatted(date: .omitted, time: .shortened))" } ?? "Updating forecast…")
+                        .font(.caption)
+                        .foregroundStyle(dark ? Color.white.opacity(0.76) : Color.primary.opacity(0.65))
+                    HStack(alignment: .firstTextBaseline, spacing: 14) {
+                        Text("\(Int(weather.current.temperature.rounded()))°")
+                            .font(.system(size: 104, weight: .light, design: .rounded))
+                            .monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(WeatherSymbol.description(for: weather.current.weatherCode))
+                                .font(.title3.weight(.medium))
+                            Text("Feels like \(Int(weather.current.feelsLike.rounded()))°")
+                                .font(.subheadline)
+                                .foregroundStyle(dark ? Color.white.opacity(0.82) : Color.primary.opacity(0.72))
+                            Text("H: \(Int(weather.current.high.rounded()))°  ·  L: \(Int(weather.current.low.rounded()))°")
+                                .font(.subheadline)
+                                .foregroundStyle(dark ? Color.white.opacity(0.78) : Color.primary.opacity(0.70))
+                        }
+                        .padding(.bottom, 9)
                     }
-                    .padding(.bottom, 9)
                 }
+                Spacer(minLength: 8)
+                VStack(spacing: 8) {
+                    Image(systemName: WeatherSymbol.symbol(for: weather.current.weatherCode, isDay: weather.current.isDay))
+                        .modifier(WeatherConditionSymbolStyle(weatherCode: weather.current.weatherCode))
+                        .font(.system(size: 76, weight: .regular)).accessibilityHidden(true)
+                    Text(weather.current.windSpeed.formatted(.number.precision(.fractionLength(0))) + (windUnit == .mph ? " mph wind" : " km/h wind"))
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(dark ? Color.white.opacity(0.80) : Color.primary.opacity(0.70))
+                }
+                .frame(minWidth: 150, maxWidth: 205)
             }
-            Spacer(minLength: 12)
-            VStack(spacing: 8) {
-                Image(systemName: WeatherSymbol.symbol(for: weather.current.weatherCode, isDay: weather.current.isDay))
-                    .modifier(WeatherConditionSymbolStyle(weatherCode: weather.current.weatherCode))
-                    .font(.system(size: 76, weight: .regular))
-                    .accessibilityHidden(true)
-                Text(WeatherSymbol.description(for: weather.current.weatherCode))
-                    .font(.title3.weight(.medium))
-                    .multilineTextAlignment(.center)
-                Text(weather.current.windSpeed.formatted(.number.precision(.fractionLength(0))) + (windUnit == .mph ? " mph wind" : " km/h wind"))
-                    .font(.subheadline)
-                    .foregroundStyle(hasDarkWeatherCanvas(weather) ? Color.white.opacity(0.76) : Color.primary.opacity(0.68))
-            }
-            .frame(minWidth: 180, maxWidth: 260)
+            .foregroundStyle(dark ? Color.white : Color.primary)
+            .padding(.horizontal, 28).padding(.vertical, 25)
         }
-        .foregroundStyle(hasDarkWeatherCanvas(weather) ? Color.white : Color.primary)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, minHeight: 172, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 248, maxHeight: 280)
+        .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 30, style: .continuous)
+                .strokeBorder((dark ? Color.white : Color.black).opacity(0.10), lineWidth: 0.8)
+        }
+        .shadow(color: .black.opacity(dark ? 0.18 : 0.07), radius: 18, y: 8)
     }
 
     private func tabletSidebarForecast(_ weather: WeatherSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 11) {
-            sidebarSectionTitle("10-DAY FORECAST", symbol: "calendar")
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                sidebarSectionTitle("10-DAY FORECAST", symbol: "calendar")
+                Spacer()
+                Text("H / L").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+            }
             ForEach(Array(weather.daily.prefix(10))) { day in
-                HStack(spacing: 9) {
-                    Text(day.dayLabel == "Today" ? "Today" : String(day.dayLabel.prefix(3)))
-                        .font(.subheadline.weight(day.dayLabel == "Today" ? .semibold : .regular))
-                        .frame(width: 43, alignment: .leading)
-                    Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
-                        .modifier(WeatherConditionSymbolStyle(weatherCode: day.weatherCode))
-                        .font(.system(size: 19))
-                        .frame(width: 24)
-                    Spacer(minLength: 0)
-                    if day.precipitationProbability > 0 {
-                        Text("\(day.precipitationProbability)%")
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(.cyan)
+                NavigationLink {
+                    TenDayForecastView(weather: weather, temperatureUnit: temperatureUnit)
+                } label: {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(day.dayLabel == "Today" ? "Today" : String(day.dayLabel.prefix(3)))
+                                .font(.subheadline.weight(day.dayLabel == "Today" ? .semibold : .medium))
+                                .foregroundStyle(.primary)
+                            Text(WeatherSymbol.description(for: day.weatherCode))
+                                .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        .frame(width: 76, alignment: .leading)
+                        Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
+                            .modifier(WeatherConditionSymbolStyle(weatherCode: day.weatherCode))
+                            .font(.system(size: 21)).frame(width: 27)
+                        Spacer(minLength: 2)
+                        if day.precipitationProbability > 0 {
+                            Text("\(day.precipitationProbability)%")
+                                .font(.caption2.weight(.medium)).foregroundStyle(.cyan)
+                                .frame(width: 32, alignment: .trailing)
+                        } else { Color.clear.frame(width: 32) }
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("\(Int(day.high.rounded()))°").font(.subheadline.weight(.semibold))
+                                .monospacedDigit().foregroundStyle(.primary)
+                            Text("\(Int(day.low.rounded()))°").font(.caption)
+                                .monospacedDigit().foregroundStyle(.secondary)
+                        }
+                        .frame(width: 34, alignment: .trailing)
                     }
-                    Text("\(Int(day.high.rounded()))°")
-                        .font(.subheadline.weight(.semibold))
-                        .monospacedDigit()
-                        .frame(width: 32, alignment: .trailing)
-                    Text("\(Int(day.low.rounded()))°")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                        .frame(width: 32, alignment: .trailing)
+                    .padding(.horizontal, 10).padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background {
+                        if day.dayLabel == "Today" {
+                            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                .fill(Color.accentColor.opacity(sidebarColorScheme == .dark ? 0.24 : 0.14))
+                        }
+                    }
+                    .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
                 }
-                .padding(.vertical, 6)
-                if day.id != weather.daily.prefix(10).last?.id {
-                    Divider().opacity(0.35)
-                }
+                .buttonStyle(.plain)
             }
         }
-        .padding(.top, 8)
+        .padding(.top, 3)
     }
 
     private func hero(_ weather: WeatherSnapshot) -> some View {
