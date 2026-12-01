@@ -36,6 +36,21 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen librsvg
 
+      - name: Prepare light and dark app icon variants
+        run: |
+          set -euo pipefail
+          SOURCE=".github/assets/AtmosAppIcon.svg"
+          ICON_DIR="Assets.xcassets/AppIcon.appiconset"
+          test -f "$SOURCE"
+          rsvg-convert --width 1024 --height 1024 "$SOURCE" --output "$ICON_DIR/AtmosAppIcon.png"
+          # Preserve the Pixel-inspired sun/cloud artwork while giving the dark
+          # appearance a deep night-sky canvas. iOS applies its native icon
+          # segmentation and Liquid Glass treatment to these bitmap variants.
+          sed 's/#FAFBFF/#111A2B/g' "$SOURCE" > "$RUNNER_TEMP/AtmosAppIcon-Dark.svg"
+          rsvg-convert --width 1024 --height 1024 "$RUNNER_TEMP/AtmosAppIcon-Dark.svg" --output "$ICON_DIR/AtmosAppIcon-Dark.png"
+          file "$ICON_DIR/AtmosAppIcon.png" "$ICON_DIR/AtmosAppIcon-Dark.png"
+          sips -g pixelWidth -g pixelHeight "$ICON_DIR/AtmosAppIcon.png" "$ICON_DIR/AtmosAppIcon-Dark.png"
+
       - name: Generate native Xcode project
         run: xcodegen generate
 
