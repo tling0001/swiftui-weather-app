@@ -271,12 +271,13 @@ struct TenDayForecastView: View {
     let temperatureUnit: TemperatureUnit
     var initialSelectedDayID: DailyForecast.ID? = nil
     @State private var selectedDayID: DailyForecast.ID?
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     init(weather: WeatherSnapshot, temperatureUnit: TemperatureUnit, initialSelectedDayID: DailyForecast.ID? = nil) {
         self.weather = weather
         self.temperatureUnit = temperatureUnit
         self.initialSelectedDayID = initialSelectedDayID
-        _selectedDayID = State(initialValue: initialSelectedDayID)
+        _selectedDayID = State(initialValue: initialSelectedDayID ?? weather.daily.first?.id)
     }
 
     private var selectedDay: DailyForecast? {
@@ -344,43 +345,51 @@ struct TenDayForecastView: View {
                     .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
                     .contentTransition(.numericText())
 
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 14) {
                         Text("10-day outlook")
                             .font(.title3.weight(.semibold))
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 9) {
-                                ForEach(weather.daily) { day in
-                                    Button {
-                                        withAnimation(.snappy(duration: 0.25)) { selectedDayID = day.id }
-                                    } label: {
-                                        VStack(spacing: 9) {
-                                            Text(day.dayLabel == "Today" ? "Today" : day.date.shortWeekday)
-                                                .font(.caption.weight(.semibold))
-                                            Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
-                                                .modifier(WeatherConditionSymbolStyle(weatherCode: day.weatherCode))
-                                                .font(.title2)
-                                                .frame(height: 30)
-                                            Text("\(Int(day.high.rounded()))°")
-                                                .font(.subheadline.weight(.semibold))
-                                            Text("\(Int(day.low.rounded()))°")
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: horizontalSizeClass == .regular ? 5 : 2), spacing: 10) {
+                            ForEach(weather.daily) { day in
+                                Button {
+                                    withAnimation(.snappy(duration: 0.28)) { selectedDayID = day.id }
+                                } label: {
+                                    VStack(spacing: 8) {
+                                        Text(day.dayLabel == "Today" ? "Today" : day.date.shortWeekday)
+                                            .font(.caption.weight(.semibold))
+                                            .lineLimit(1)
+                                        Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
+                                            .modifier(WeatherConditionSymbolStyle(weatherCode: day.weatherCode))
+                                            .font(.title2)
+                                            .frame(height: 30)
+                                        Text("\(Int(day.high.rounded()))°")
+                                            .font(.subheadline.weight(.semibold))
+                                            .monospacedDigit()
+                                        Text("\(Int(day.low.rounded()))°")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                            .monospacedDigit()
+                                        if day.precipitationProbability > 0 {
                                             Label("\(day.precipitationProbability)%", systemImage: "drop.fill")
-                                                .font(.caption2)
+                                                .font(.caption2.weight(.medium))
                                                 .foregroundStyle(.cyan)
-                                        }
-                                        .frame(width: 76)
-                                        .padding(.vertical, 12)
-                                        .background(selectedDayID == day.id ? Color.cyan.opacity(0.16) : Color.clear,
-                                                    in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                                        .overlay {
-                                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                                .strokeBorder(selectedDayID == day.id ? Color.cyan.opacity(0.45) : Color.primary.opacity(0.06), lineWidth: 1)
+                                        } else {
+                                            Text(" ").font(.caption2)
                                         }
                                     }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel("\(day.dayLabel), high \(Int(day.high)) degrees, low \(Int(day.low)) degrees")
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 12)
+                                    .background(selectedDayID == day.id ? Color.cyan.opacity(0.13) : Color.clear,
+                                                in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 19, style: .continuous)
+                                            .strokeBorder(selectedDayID == day.id ? Color.cyan.opacity(0.42) : Color.primary.opacity(0.07), lineWidth: 1)
+                                    }
+                                    .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+                                    .contentShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
                                 }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("\(day.dayLabel), high \(Int(day.high)) degrees, low \(Int(day.low)) degrees")
+                                .accessibilityAddTraits(selectedDayID == day.id ? .isSelected : [])
                             }
                         }
                     }

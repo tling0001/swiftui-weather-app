@@ -19,6 +19,7 @@ struct ContentView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.colorScheme) private var colorScheme
     @State private var sidebarSearchQuery = ""
+    @FocusState private var isSidebarSearchFocused: Bool
     @State private var sidebarSearchResults: [GeocodingResult] = []
     @State private var isSearchingSidebar = false
     @State private var sidebarSearchError: String?
@@ -177,15 +178,25 @@ struct ContentView: View {
         } message: { Text(errorMessage ?? "Please try again.") }
     }
 
+    @ViewBuilder
     private var sidebarContent: some View {
+        if horizontalSizeClass == .regular {
+            sidebarBaseContent
+                .searchable(text: $sidebarSearchQuery, placement: .sidebar, prompt: "Search places")
+                .searchFocused($isSidebarSearchFocused)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.words)
+        } else {
+            sidebarBaseContent
+        }
+    }
+
+    private var sidebarBaseContent: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
                 if horizontalSizeClass == .regular && tabletDashboardLayout == "classic" {
                     if sidebarSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         phoneSidebarContent
-                        if let weather {
-                            tabletSidebarForecast(weather)
-                        }
                     } else {
                         tabletSidebarSearchResults
                     }
@@ -263,9 +274,6 @@ struct ContentView: View {
             .ignoresSafeArea(.container, edges: .all)
         }
         .scrollContentBackground(.hidden)
-        .searchable(text: $sidebarSearchQuery, placement: .sidebar, prompt: "Search places")
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.words)
         .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
@@ -441,16 +449,16 @@ struct ContentView: View {
                             if !wide && !suppressWeatherBrief { weatherBrief(weather) }
                             if wide && tabletDashboardLayout == "classic" {
                                 HStack(alignment: .top, spacing: 20) {
-                                    LazyVStack(spacing: 18) {
+                                    LazyVStack(spacing: 12) {
                                         tabletForecastList(weather)
                                     }
-                                    .frame(width: min(310, max(245, geometry.size.width * 0.30)))
-                                    LazyVStack(spacing: 18) {
+                                    .frame(width: min(330, max(270, geometry.size.width * 0.31)))
+                                    LazyVStack(alignment: .leading, spacing: 18) {
                                         hourlyCard(weather)
+                                        detailsGrid(weather, columns: geometry.size.width >= 1100 ? 3 : 2)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .top)
                                 }
-                                detailsGrid(weather, columns: geometry.size.width >= 980 ? 3 : 2)
                                 radarCard(weather, isWide: true)
                             } else if wide {
                                 hourlyCard(weather)
@@ -849,66 +857,65 @@ struct ContentView: View {
         let rangeHigh = days.map(\.high).max() ?? 1
         let totalRange = max(rangeHigh - rangeLow, 1)
 
-        return NavigationLink {
-            TenDayForecastView(weather: weather, temperatureUnit: temperatureUnit)
-        } label: {
-            VStack(alignment: .leading, spacing: 12) {
-                sectionHeading("10-day forecast", symbol: "calendar")
-                    .foregroundStyle(.primary)
-                ForEach(days) { day in
-                    HStack(spacing: 6) {
-                        Text(day.dayLabel == "Today" ? "Today" : String(day.dayLabel.prefix(3)))
-                            .font(.subheadline.weight(day.dayLabel == "Today" ? .semibold : .regular))
-                            .frame(width: 43, alignment: .leading)
+        return VStack(alignment: .leading, spacing: 11) {
+            sectionHeading("10-day forecast", symbol: "calendar")
+                .foregroundStyle(.primary)
+            ForEach(days) { day in
+                NavigationLink {
+                    TenDayForecastView(weather: weather, temperatureUnit: temperatureUnit,
+                                       initialSelectedDayID: day.id)
+                } label: {
+                    HStack(spacing: 10) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(day.dayLabel == "Today" ? "Today" : day.date.shortWeekday)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                            Text(WeatherSymbol.description(for: day.weatherCode))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
                         Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
                             .modifier(WeatherConditionSymbolStyle(weatherCode: day.weatherCode))
-                            .font(.system(size: 19))
-                            .frame(width: 22)
-                        if day.precipitationProbability > 0 {
-                            Text("\(day.precipitationProbability)%")
-                                .font(.caption2.weight(.medium))
-                                .foregroundStyle(.cyan)
-                                .frame(width: 30, alignment: .leading)
-                        } else {
-                            Color.clear.frame(width: 30)
-                        }
-                        GeometryReader { geometry in
-                            let lower = (day.low - rangeLow) / totalRange
-                            let upper = (day.high - rangeLow) / totalRange
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(.quaternary)
-                                Capsule()
-                                    .fill(LinearGradient(colors: [.cyan, .orange], startPoint: .leading, endPoint: .trailing))
-                                    .frame(width: max(5, geometry.size.width * (upper - lower)))
-                                    .offset(x: geometry.size.width * lower)
+                            .font(.system(size: 25))
+                            .frame(width: 34, height: 38)
+                        Spacer(minLength: 2)
+                        VStack(alignment: .trailing, spacing: 5) {
+                            HStack(spacing: 7) {
+                                if day.precipitationProbability > 0 {
+                                    Label("\(day.precipitationProbability)%", systemImage: "drop.fill")
+                                        .font(.caption2.weight(.medium))
+                                        .foregroundStyle(.cyan)
+                                }
+                                Text("\(Int(day.high.rounded()))° / \(Int(day.low.rounded()))°")
+                                    .font(.subheadline.weight(.semibold))
+                                    .monospacedDigit()
                             }
+                            GeometryReader { proxy in
+                                let lower = (day.low - rangeLow) / totalRange
+                                let upper = (day.high - rangeLow) / totalRange
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(.quaternary)
+                                    Capsule()
+                                        .fill(LinearGradient(colors: [.cyan, .orange], startPoint: .leading, endPoint: .trailing))
+                                        .frame(width: max(5, proxy.size.width * (upper - lower)))
+                                        .offset(x: proxy.size.width * lower)
+                                }
+                            }
+                            .frame(width: 92, height: 5)
                         }
-                        .frame(width: 30, height: 5)
-                        Text("\(Int(day.high.rounded()))°")
-                            .font(.subheadline.weight(.semibold))
-                            .monospacedDigit()
-                            .frame(width: 29, alignment: .trailing)
-                        Text("\(Int(day.low.rounded()))°")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                            .frame(width: 27, alignment: .trailing)
                     }
-                    .padding(.vertical, 5)
-                    if day.id != days.last?.id {
-                        Divider().opacity(0.45)
-                    }
+                    .padding(.horizontal, 13)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens this day's forecast")
             }
-            .padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.plain)
-        .contentShape(Rectangle())
-        .accessibilityHint("Opens the 10-day forecast details")
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func forecastCard(_ weather: WeatherSnapshot) -> some View {
@@ -1268,6 +1275,7 @@ struct ContentView: View {
         if !savedPlaces.contains(saved) { save(savedPlaces + [saved]) }
         sidebarSearchQuery = ""
         sidebarSearchResults = []
+        isSidebarSearchFocused = false
         navigationResetID = UUID()
     }
 
