@@ -77,7 +77,17 @@ struct ContentView: View {
             .id(navigationResetID)
         }
         .navigationSplitViewStyle(.balanced)
-        .sheet(isPresented: Binding(get: { selectedWeatherDetail != nil }, set: { if !$0 { selectedWeatherDetail = nil } })) {
+        // Catch drops that land in empty space or outside a reorder target.
+        // The item remains in its last valid slot and is made visible again.
+        .onDrop(of: [UTType.text], delegate: DragReorderCleanupDelegate(
+            weatherDetail: $draggedWeatherDetail,
+            savedPlace: $draggedPlaceID
+        ))
+        .onDisappear {
+            draggedWeatherDetail = nil
+            draggedPlaceID = nil
+        }
+        .sheet(isPresented: Binding(get: { selectedWeatherDetail != nil }, set: { if !$0 { selectedWeatherDetail = nil } }))
             if let selectedWeatherDetail, let weather {
                 WeatherDetailSheet(title: selectedWeatherDetail, weather: weather,
                     windUnit: windUnit, precipitationUnit: precipitationUnit)
@@ -219,7 +229,7 @@ struct ContentView: View {
                                     } label: {
                                         SavedCityRow(place: place, temperatureUnit: temperatureUnit,
                                             windUnit: windUnit, precipitationUnit: precipitationUnit)
-                                            .opacity(draggedPlaceID == place.id ? 0.35 : 1)
+                                            .opacity(draggedPlaceID == place.id ? 0 : 1)
                                     }
                                     .buttonStyle(.plain)
                                     .onDrag {
@@ -1726,7 +1736,11 @@ private struct WeatherDetailReorderDelegate: DropDelegate {
         }
     }
     func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
-    func performDrop(info: DropInfo) -> Bool { draggedItem = nil; return true }
+    func performDrop(info: DropInfo) -> Bool {
+        // Keep the reordered array, then reveal the item in its new slot.
+        draggedItem = nil
+        return true
+    }
     func dropExited(info: DropInfo) { }
 }
 private struct SavedPlaceReorderDelegate: DropDelegate {
@@ -1737,13 +1751,38 @@ private struct SavedPlaceReorderDelegate: DropDelegate {
         guard let draggedPlaceID, draggedPlaceID != itemID,
               let from = places.firstIndex(where: { $0.id == draggedPlaceID }),
               let target = places.firstIndex(where: { $0.id == itemID }) else { return }
+        var updated = places
+        let moving = updated.remove(at: from)
+        let insertion = from < target ? target - 1 : target
+        updated.insert(moving, at: max(0, min(insertion, updated.count)))
+        guard updated != places else { return }
         withAnimation(.interactiveSpring(response: 0.30, dampingFraction: 0.80)) {
-            let moving = places.remove(at: from)
-            places.insert(moving, at: min(target, places.count))
+            places = updated
         }
     }
     func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
-    func performDrop(info: DropInfo) -> Bool { draggedPlaceID = nil; return true }
+    func performDrop(info: DropInfo) -> Bool {
+        // Keep the reordered array, then reveal the item in its new slot.
+        draggedPlaceID = nil
+        return true
+    }
+}
+
+private struct DragReorderCleanupDelegate: DropDelegate {
+    @Binding var weatherDetail: String?
+    @Binding var savedPlace: String?
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        withAnimation(.spring(response: 0.30, dampingFraction: 0.82)) {
+            weatherDetail = nil
+            savedPlace = nil
+        }
+        return true
+    }
 }
 
 private struct SavedPlaceDropPlaceholder: View {
