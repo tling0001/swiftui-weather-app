@@ -450,7 +450,7 @@ struct ContentView: View {
                     let wide = geometry.size.width >= 720
                     ScrollView(showsIndicators: false) {
                         LazyVStack(spacing: wide ? 24 : 18) {
-                            if wide { tabletHero(weather, selectedDay: tabletDashboardLayout == "pixel" ? selectedTabletForecastDay : nil) } else { hero(weather) }
+                            if wide && tabletDashboardLayout == "pixel" { tabletHero(weather, selectedDay: selectedTabletForecastDay) } else { hero(weather) }
                             AlertsListView(weather: weather, alerts: activeAlerts, errorMessage: alertsErrorMessage) { hasPriorityAlert in
                                 withAnimation(.snappy(duration: 0.25)) {
                                     suppressWeatherBrief = hasPriorityAlert
@@ -733,16 +733,16 @@ struct ContentView: View {
         .padding(.vertical, 13)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            sidebarColorScheme == .dark
-                ? Color(red: 0.035, green: 0.055, blue: 0.16)
-                : Color.clear,
-            in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(selected
+                    ? Color.accentColor.opacity(sidebarColorScheme == .dark ? 0.24 : 0.13)
+                    : (sidebarColorScheme == .dark ? Color(red: 0.035, green: 0.055, blue: 0.16) : Color.clear))
         )
         .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay {
             if selected {
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(sidebarColorScheme == .dark ? 0.16 : 0.10), lineWidth: 1)
+                    .strokeBorder(Color.accentColor.opacity(sidebarColorScheme == .dark ? 0.48 : 0.32), lineWidth: 1.2)
             }
         }
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
