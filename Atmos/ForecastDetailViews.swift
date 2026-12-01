@@ -68,7 +68,14 @@ struct HourlyForecastView: View {
     let temperatureUnit: TemperatureUnit
     @State private var selectedHourID: HourlyForecast.ID?
 
-    private var hours: [HourlyForecast] { Array(weather.hourly.prefix(48)) }
+    private var hours: [HourlyForecast] {
+        let currentHour = Calendar.current.dateInterval(of: .hour, for: Date())?.start ?? Date()
+        let upcoming = weather.hourly.filter { hour in
+            guard let date = WeatherDateFormatting.hour.date(from: hour.time) else { return false }
+            return date >= currentHour
+        }
+        return Array((upcoming.isEmpty ? weather.hourly : upcoming).prefix(48))
+    }
     private var selected: HourlyForecast? {
         hours.first { $0.id == selectedHourID } ?? hours.first
     }
@@ -93,12 +100,18 @@ struct HourlyForecastView: View {
                 }
             }
         }
-        .chartXAxis(.hidden)
-        .chartPlotStyle { plot in
-            plot.clipped()
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 7)) { value in
+                AxisValueLabel {
+                    if let time = value.as(String.self),
+                       let hour = hours.first(where: { $0.id == time }) {
+                        Text(hour.hourLabel).font(.caption2).foregroundStyle(.secondary)
+                    }
+                }
+            }
         }
-        .frame(height: 150)
-        .clipped()
+        .chartPlotStyle { plot in plot.padding(.bottom, 8) }
+        .frame(height: 195)
     }
 
     private func precipitationMark(for hour: HourlyForecast) -> some ChartContent {
@@ -445,8 +458,17 @@ struct TenDayForecastView: View {
                             }
                             .chartYScale(domain: 0...100)
                             .chartYAxis { AxisMarks(position: .leading, values: [0, 50, 100]) }
-                            .chartXAxis(.hidden)
-                            .frame(height: 110)
+                            .chartXAxis {
+                                AxisMarks(values: selectedHours.indices.filter { $0.isMultiple(of: 4) }) { value in
+                                    AxisValueLabel {
+                                        if let index = value.as(Int.self), selectedHours.indices.contains(index) {
+                                            Text(selectedHours[index].hourLabel).font(.caption2).foregroundStyle(.secondary)
+                                        }
+                                    }
+                                }
+                            }
+                            .chartPlotStyle { plot in plot.padding(.bottom, 8) }
+                            .frame(height: 185)
                         }
                     }
                     .padding(18)

@@ -1548,8 +1548,19 @@ private struct WeatherDetailSheet: View {
                             }
                             .chartYScale(domain: 0...100)
                             .chartYAxis { AxisMarks(position: .leading, values: [0, 50, 100]) }
-                            .chartXAxis(.hidden)
-                            .frame(height: 150)
+                            .chartXAxis {
+                                AxisMarks(values: .automatic(desiredCount: 6)) { value in
+                                    AxisValueLabel {
+                                        if let index = value.as(Int.self) {
+                                            Text(weather.hourly.prefix(12).dropFirst(index).first?.hourLabel ?? "")
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                }
+                            }
+                            .chartPlotStyle { plot in plot.padding(.bottom, 8) }
+                            .frame(height: 190)
                         }
                         .padding(18)
                         .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
