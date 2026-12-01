@@ -1611,7 +1611,7 @@ private struct WeatherDetailSheet: View {
                             .chartYScale(domain: 0...100)
                             .chartYAxis { AxisMarks(position: .leading, values: [0, 50, 100]) }
                             .chartXAxis {
-                                AxisMarks(values: .automatic(desiredCount: 6)) { value in
+                                AxisMarks(values: Array(stride(from: 0, to: precipitationHours.count, by: 6))) { value in
                                     AxisValueLabel {
                                         if let index = value.as(Int.self) {
                                             Text(precipitationHours.dropFirst(index).first?.hourLabel ?? "")
