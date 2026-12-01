@@ -309,7 +309,7 @@ struct ContentView: View {
                             } onRefresh: {
                                 await refreshAlerts(for: weather)
                             }
-                            if !suppressWeatherBrief { weatherBrief(weather) }
+                            if !wide && !suppressWeatherBrief { weatherBrief(weather) }
                             if wide {
                                 hourlyCard(weather)
                                 detailsGrid(weather, columns: 3)
@@ -428,19 +428,19 @@ struct ContentView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(isSaved(weather) ? "Remove from saved places" : "Save this place")
                 }
-                Text(lastUpdatedAt.map { "Updated \\($0.formatted(date: .omitted, time: .shortened))" } ?? "Updating forecast…")
+                Text(lastUpdatedAt.map { "Updated \($0.formatted(date: .omitted, time: .shortened))" } ?? "Updating forecast…")
                     .font(.caption)
                     .foregroundStyle(hasDarkWeatherCanvas(weather) ? Color.white.opacity(0.76) : Color.primary.opacity(0.65))
                 HStack(alignment: .firstTextBaseline, spacing: 14) {
-                    Text("\\(Int(weather.current.temperature.rounded()))°")
+                    Text("\(Int(weather.current.temperature.rounded()))°")
                         .font(.system(size: 94, weight: .light, design: .rounded))
                         .monospacedDigit()
                         .minimumScaleFactor(0.6)
                         .lineLimit(1)
                     VStack(alignment: .leading, spacing: 5) {
-                        Text("Feels like \\(Int(weather.current.feelsLike.rounded()))°")
+                        Text("Feels like \(Int(weather.current.feelsLike.rounded()))°")
                             .font(.title3)
-                        Text("H: \\(Int(weather.current.high.rounded()))°  ·  L: \\(Int(weather.current.low.rounded()))°")
+                        Text("H: \(Int(weather.current.high.rounded()))°  ·  L: \(Int(weather.current.low.rounded()))°")
                             .font(.subheadline)
                             .foregroundStyle(hasDarkWeatherCanvas(weather) ? Color.white.opacity(0.78) : Color.primary.opacity(0.72))
                     }
@@ -482,15 +482,15 @@ struct ContentView: View {
                         .frame(width: 24)
                     Spacer(minLength: 0)
                     if day.precipitationProbability > 0 {
-                        Text("\\(day.precipitationProbability)%")
+                        Text("\(day.precipitationProbability)%")
                             .font(.caption2.weight(.medium))
                             .foregroundStyle(.cyan)
                     }
-                    Text("\\(Int(day.high.rounded()))°")
+                    Text("\(Int(day.high.rounded()))°")
                         .font(.subheadline.weight(.semibold))
                         .monospacedDigit()
                         .frame(width: 32, alignment: .trailing)
-                    Text("\\(Int(day.low.rounded()))°")
+                    Text("\(Int(day.low.rounded()))°")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
