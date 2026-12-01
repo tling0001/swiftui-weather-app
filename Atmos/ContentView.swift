@@ -466,7 +466,7 @@ struct ContentView: View {
                                     }
                                     .frame(width: min(330, max(270, geometry.size.width * 0.31)))
                                     LazyVStack(alignment: .leading, spacing: 18) {
-                                        hourlyCard(weather)
+                                        hourlyCard(weather, selectedDay: selectedTabletForecastDay)
                                         detailsGrid(weather, columns: geometry.size.width >= 1100 ? 3 : 2)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .top)
@@ -605,8 +605,8 @@ struct ContentView: View {
             Circle()
                 .fill((dark ? Color.white : Color.yellow).opacity(0.10))
                 .frame(width: 270, height: 270).blur(radius: 35).offset(x: 420, y: -80)
-            Image(systemName: WeatherSymbol.symbol(for: weather.current.weatherCode, isDay: weather.current.isDay))
-                .modifier(WeatherConditionSymbolStyle(weatherCode: weather.current.weatherCode))
+            Image(systemName: WeatherSymbol.symbol(for: displayCode, isDay: isToday ? weather.current.isDay : true))
+                .modifier(WeatherConditionSymbolStyle(weatherCode: displayCode))
                 .font(.system(size: 210, weight: .ultraLight))
                 .opacity(0.12).rotationEffect(.degrees(-8)).offset(x: 480, y: 42)
                 .accessibilityHidden(true)
@@ -972,6 +972,8 @@ struct ContentView: View {
                     .padding(.horizontal, 13)
                     .padding(.vertical, 12)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(selectedTabletForecastDay?.id == day.id ? Color.accentColor.opacity(0.14) : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                     .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 }
