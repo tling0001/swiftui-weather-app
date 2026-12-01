@@ -166,7 +166,11 @@ struct ContentView: View {
                 temperatureUnit: temperatureUnit, windUnit: windUnit, precipitationUnit: precipitationUnit,
                 fallbackColorScheme: dashboardColorScheme,
                 onSelectCurrent: { await selectCurrentLocation() },
-                onSelectSaved: { place in await selectSavedPlace(place) }
+                onSelectSaved: { place in await selectSavedPlace(place) },
+                onAddPlace: { place in
+                    let saved = SavedWeatherPlace(place)
+                    if !savedPlaces.contains(saved) { save(savedPlaces + [saved]) }
+                }
             )
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
@@ -275,13 +279,10 @@ struct ContentView: View {
             .padding(.bottom, 24)
         }
         .background {
-            LinearGradient(
-                colors: sidebarColorScheme == .dark
-                    ? [Color(red: 0.025, green: 0.035, blue: 0.12), Color(red: 0.055, green: 0.075, blue: 0.22)]
-                    : [Color(red: 0.80, green: 0.88, blue: 0.97), Color(red: 0.91, green: 0.94, blue: 0.99)],
-                startPoint: .top, endPoint: .bottom
+            AtmosPageBackground(
+                isDark: weather.map { AtmosWeatherTheme.isDark($0) } ?? (sidebarColorScheme == .dark),
+                weatherCode: weather?.current.weatherCode ?? 0
             )
-            .ignoresSafeArea(.container, edges: .all)
         }
         .scrollContentBackground(.hidden)
         .toolbarBackground(.hidden, for: .navigationBar)
@@ -695,7 +696,12 @@ struct ContentView: View {
         .padding(.horizontal, 10).padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            if selected {
+            let isRainyGray = (51...67).contains(weather?.current.weatherCode ?? -1)
+                || (80...82).contains(weather?.current.weatherCode ?? -1)
+            if isRainyGray {
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .fill(Color.white.opacity(selected ? 0.30 : 0.14))
+            } else if selected {
                 RoundedRectangle(cornerRadius: 15, style: .continuous)
                     .fill(Color.accentColor.opacity(sidebarColorScheme == .dark ? 0.24 : 0.14))
             }
@@ -2205,7 +2211,9 @@ private struct PlaceSwitcherSheet: View {
     let fallbackColorScheme: ColorScheme
     let onSelectCurrent: () async -> Void
     let onSelectSaved: (SavedWeatherPlace) async -> Void
+    let onAddPlace: (GeocodingResult) async -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var showingAddLocationSearch = false
 
     var body: some View {
         NavigationStack {
@@ -2255,8 +2263,29 @@ private struct PlaceSwitcherSheet: View {
             .background { AtmosPageBackground(isDark: currentLocation.map { AtmosWeatherTheme.isDark($0) } ?? (fallbackColorScheme == .dark), weatherCode: currentLocation?.current.weatherCode ?? 0) }
             .navigationTitle("Choose a location").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
+            .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
+                Button { showingAddLocationSearch = true } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 21, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: 58, height: 58)
+                        .glassEffect(.clear.interactive(), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Add a saved location")
+                .padding(.trailing, 22)
+                .padding(.bottom, 14)
+            }
         }
         .environment(\.colorScheme, currentLocation.map { AtmosWeatherTheme.colorScheme(for: $0) } ?? fallbackColorScheme)
+        .sheet(isPresented: $showingAddLocationSearch) {
+            CitySearchSheet(weather: currentLocation, fallbackColorScheme: fallbackColorScheme) { place in
+                await onAddPlace(place)
+            }
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(.clear)
+        }
     }
 }
 
