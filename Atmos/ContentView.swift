@@ -737,36 +737,14 @@ struct ContentView: View {
     }
 
     private func detailsCard(_ weather: WeatherSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             sectionHeading("Weather details", symbol: "square.grid.2x2")
                 .foregroundStyle(.primary)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                ForEach(weatherDetailOrder, id: \.self) { title in
-                    weatherDetailTile(title, weather: weather)
-                        .opacity(draggedWeatherDetail == title ? 0.38 : 1)
-                        .onDrag {
-                            draggedWeatherDetail = title
-                            return NSItemProvider(object: title as NSString)
-                        } preview: {
-                            weatherDetailTile(title, weather: weather, dragPreview: true)
-                                .frame(width: 190, height: 168)
-                        }
-                        .onDrop(of: [UTType.text], delegate: WeatherDetailReorderDelegate(
-                            item: title,
-                            order: Binding(
-                                get: { weatherDetailOrder },
-                                set: { saveWeatherDetailOrder($0) }
-                            ),
-                            draggedItem: $draggedWeatherDetail
-                        ))
-                }
+            ForEach(weatherDetailOrder, id: \.self) { title in
+                weatherDetailItem(title, weather: weather)
             }
-            .animation(.spring(response: 0.38, dampingFraction: 0.78), value: weatherDetailOrder)
-            .animation(.spring(response: 0.38, dampingFraction: 0.78), value: draggedWeatherDetail)
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 
     private func detailsGrid(_ weather: WeatherSnapshot, columns: Int, titles: [String]? = nil) -> some View {
@@ -774,28 +752,39 @@ struct ContentView: View {
             sectionHeading("Weather details", symbol: "square.grid.2x2")
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 10) {
                 ForEach(titles ?? weatherDetailOrder, id: \.self) { title in
-                    weatherDetailTile(title, weather: weather)
-                        .opacity(draggedWeatherDetail == title ? 0.38 : 1)
-                        .onDrag {
-                            draggedWeatherDetail = title
-                            return NSItemProvider(object: title as NSString)
-                        } preview: {
-                            weatherDetailTile(title, weather: weather, dragPreview: true)
-                                .frame(width: 190, height: 168)
-                        }
-                        .onDrop(of: [UTType.text], delegate: WeatherDetailReorderDelegate(
-                            item: title,
-                            order: Binding(
-                                get: { weatherDetailOrder },
-                                set: { saveWeatherDetailOrder($0) }
-                            ),
-                            draggedItem: $draggedWeatherDetail
-                        ))
+                    weatherDetailItem(title, weather: weather)
                 }
             }
-            .animation(.spring(response: 0.38, dampingFraction: 0.78), value: weatherDetailOrder)
-            .animation(.spring(response: 0.38, dampingFraction: 0.78), value: draggedWeatherDetail)
         }
+    }
+
+    private func weatherDetailItem(_ title: String, weather: WeatherSnapshot) -> some View {
+        weatherDetailTile(title, weather: weather)
+            .opacity(draggedWeatherDetail == title ? 0 : 1)
+            .scaleEffect(draggedWeatherDetail == title ? 0.94 : 1)
+            .shadow(color: .black.opacity(draggedWeatherDetail == title ? 0 : 0.08),
+                    radius: draggedWeatherDetail == title ? 0 : 8, y: 3)
+            .zIndex(draggedWeatherDetail == title ? 1 : 0)
+            .onDrag {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.72)) {
+                    draggedWeatherDetail = title
+                }
+                return NSItemProvider(object: title as NSString)
+            } preview: {
+                weatherDetailTile(title, weather: weather, dragPreview: true)
+                    .frame(width: 210, height: 168)
+                    .scaleEffect(1.06)
+                    .shadow(color: .black.opacity(0.24), radius: 18, y: 10)
+            }
+            .onDrop(of: [UTType.text], delegate: WeatherDetailReorderDelegate(
+                item: title,
+                order: Binding(
+                    get: { weatherDetailOrder },
+                    set: { saveWeatherDetailOrder($0) }
+                ),
+                draggedItem: $draggedWeatherDetail
+            ))
+            .animation(.spring(response: 0.32, dampingFraction: 0.78), value: draggedWeatherDetail)
     }
 
     @ViewBuilder
