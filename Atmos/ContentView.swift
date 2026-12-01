@@ -308,16 +308,13 @@ struct ContentView: View {
                             }
                             if !suppressWeatherBrief { weatherBrief(weather) }
                             if wide {
-                                HStack(alignment: .top, spacing: 20) {
-                                    LazyVStack(spacing: 18) {
-                                        tabletForecastList(weather)
-                                    }
-                                    .frame(width: min(360, max(300, geometry.size.width * 0.38)))
-                                    LazyVStack(spacing: 18) {
-                                        hourlyCard(weather)
-                                        detailsGrid(weather, columns: 2)
-                                    }
-                                    .frame(maxWidth: .infinity, alignment: .top)
+                                HStack(alignment: .top, spacing: 18) {
+                                    tabletForecastList(weather)
+                                        .frame(maxWidth: .infinity, alignment: .top)
+                                    hourlyCard(weather)
+                                        .frame(maxWidth: .infinity, alignment: .top)
+                                    detailsCard(weather)
+                                        .frame(maxWidth: .infinity, alignment: .top)
                                 }
                                 radarCard(weather)
                             } else {
@@ -381,6 +378,9 @@ struct ContentView: View {
         .navigationDestination(isPresented: $showingRadarDetails) {
             if let weather { RadarDetailView(weather: weather) }
         }
+        // Apply the selected location's appearance at the dashboard root as well
+        // as the enclosing stack, so pushed sidebar destinations inherit it.
+        .environment(\.colorScheme, weather.map { AtmosWeatherTheme.colorScheme(for: $0) } ?? appColorScheme)
     }
 
     private var currentLocationIsEnabled: Bool {
@@ -583,6 +583,7 @@ struct ContentView: View {
         } label: {
             VStack(alignment: .leading, spacing: 12) {
                 sectionHeading("10-day forecast", symbol: "calendar")
+                    .foregroundStyle(.primary)
                 ForEach(days) { day in
                     HStack(spacing: 6) {
                         Text(day.dayLabel == "Today" ? "Today" : String(day.dayLabel.prefix(3)))
@@ -632,8 +633,10 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .buttonStyle(.plain)
+        .contentShape(Rectangle())
         .accessibilityHint("Opens the 10-day forecast details")
     }
 
@@ -731,6 +734,39 @@ struct ContentView: View {
         let place = places.remove(at: from)
         places.insert(place, at: to)
         withAnimation(.interactiveSpring(response: 0.32, dampingFraction: 0.82)) { save(places) }
+    }
+
+    private func detailsCard(_ weather: WeatherSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            sectionHeading("Weather details", symbol: "square.grid.2x2")
+                .foregroundStyle(.primary)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(weatherDetailOrder, id: \.self) { title in
+                    weatherDetailTile(title, weather: weather)
+                        .opacity(draggedWeatherDetail == title ? 0.38 : 1)
+                        .onDrag {
+                            draggedWeatherDetail = title
+                            return NSItemProvider(object: title as NSString)
+                        } preview: {
+                            weatherDetailTile(title, weather: weather, dragPreview: true)
+                                .frame(width: 190, height: 168)
+                        }
+                        .onDrop(of: [UTType.text], delegate: WeatherDetailReorderDelegate(
+                            item: title,
+                            order: Binding(
+                                get: { weatherDetailOrder },
+                                set: { saveWeatherDetailOrder($0) }
+                            ),
+                            draggedItem: $draggedWeatherDetail
+                        ))
+                }
+            }
+            .animation(.spring(response: 0.38, dampingFraction: 0.78), value: weatherDetailOrder)
+            .animation(.spring(response: 0.38, dampingFraction: 0.78), value: draggedWeatherDetail)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
     }
 
     private func detailsGrid(_ weather: WeatherSnapshot, columns: Int, titles: [String]? = nil) -> some View {
