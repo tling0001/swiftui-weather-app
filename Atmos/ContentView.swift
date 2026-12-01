@@ -58,6 +58,7 @@ struct ContentView: View {
         } detail: {
             NavigationStack {
                 dashboard
+                    .id(weather.map { "\($0.latitude),\($0.longitude)" } ?? "no-weather")
                     .navigationTitle("")
                     .navigationBarTitleDisplayMode(.large)
             }
@@ -310,12 +311,11 @@ struct ContentView: View {
                                 HStack(alignment: .top, spacing: 20) {
                                     LazyVStack(spacing: 18) {
                                         tabletForecastList(weather)
-                                        detailsGrid(weather, columns: 2, titles: Array(weatherDetailOrder.prefix((weatherDetailOrder.count + 1) / 2)))
                                     }
                                     .frame(width: min(360, max(300, geometry.size.width * 0.38)))
                                     LazyVStack(spacing: 18) {
                                         hourlyCard(weather)
-                                        detailsGrid(weather, columns: 2, titles: Array(weatherDetailOrder.dropFirst((weatherDetailOrder.count + 1) / 2)))
+                                        detailsGrid(weather, columns: 2)
                                     }
                                     .frame(maxWidth: .infinity, alignment: .top)
                                 }
@@ -578,56 +578,63 @@ struct ContentView: View {
         let rangeHigh = days.map(\.high).max() ?? 1
         let totalRange = max(rangeHigh - rangeLow, 1)
 
-        return VStack(alignment: .leading, spacing: 12) {
-            NavigationLink { TenDayForecastView(weather: weather, temperatureUnit: temperatureUnit) } label: { sectionHeading("10-day forecast", symbol: "calendar").foregroundStyle(.primary) }
-            ForEach(days) { day in
-                HStack(spacing: 6) {
-                    Text(day.dayLabel == "Today" ? "Today" : String(day.dayLabel.prefix(3)))
-                        .font(.subheadline.weight(day.dayLabel == "Today" ? .semibold : .regular))
-                        .frame(width: 43, alignment: .leading)
-                    Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
-                        .modifier(WeatherConditionSymbolStyle(weatherCode: day.weatherCode))
-                        .font(.system(size: 19))
-                        .frame(width: 22)
-                    if day.precipitationProbability > 0 {
-                        Text("\(day.precipitationProbability)%")
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(.cyan)
-                            .frame(width: 30, alignment: .leading)
-                    } else {
-                        Color.clear.frame(width: 30)
-                    }
-                    GeometryReader { geometry in
-                        let lower = (day.low - rangeLow) / totalRange
-                        let upper = (day.high - rangeLow) / totalRange
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(.quaternary)
-                            Capsule()
-                                .fill(LinearGradient(colors: [.cyan, .orange], startPoint: .leading, endPoint: .trailing))
-                                .frame(width: max(5, geometry.size.width * (upper - lower)))
-                                .offset(x: geometry.size.width * lower)
+        return NavigationLink {
+            TenDayForecastView(weather: weather, temperatureUnit: temperatureUnit)
+        } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                sectionHeading("10-day forecast", symbol: "calendar")
+                ForEach(days) { day in
+                    HStack(spacing: 6) {
+                        Text(day.dayLabel == "Today" ? "Today" : String(day.dayLabel.prefix(3)))
+                            .font(.subheadline.weight(day.dayLabel == "Today" ? .semibold : .regular))
+                            .frame(width: 43, alignment: .leading)
+                        Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
+                            .modifier(WeatherConditionSymbolStyle(weatherCode: day.weatherCode))
+                            .font(.system(size: 19))
+                            .frame(width: 22)
+                        if day.precipitationProbability > 0 {
+                            Text("\(day.precipitationProbability)%")
+                                .font(.caption2.weight(.medium))
+                                .foregroundStyle(.cyan)
+                                .frame(width: 30, alignment: .leading)
+                        } else {
+                            Color.clear.frame(width: 30)
                         }
+                        GeometryReader { geometry in
+                            let lower = (day.low - rangeLow) / totalRange
+                            let upper = (day.high - rangeLow) / totalRange
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(.quaternary)
+                                Capsule()
+                                    .fill(LinearGradient(colors: [.cyan, .orange], startPoint: .leading, endPoint: .trailing))
+                                    .frame(width: max(5, geometry.size.width * (upper - lower)))
+                                    .offset(x: geometry.size.width * lower)
+                            }
+                        }
+                        .frame(width: 30, height: 5)
+                        Text("\(Int(day.high.rounded()))°")
+                            .font(.subheadline.weight(.semibold))
+                            .monospacedDigit()
+                            .frame(width: 29, alignment: .trailing)
+                        Text("\(Int(day.low.rounded()))°")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                            .frame(width: 27, alignment: .trailing)
                     }
-                    .frame(width: 30, height: 5)
-                    Text("\(Int(day.high.rounded()))°")
-                        .font(.subheadline.weight(.semibold))
-                        .monospacedDigit()
-                        .frame(width: 29, alignment: .trailing)
-                    Text("\(Int(day.low.rounded()))°")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                        .frame(width: 27, alignment: .trailing)
-                }
-                .padding(.vertical, 5)
-                if day.id != days.last?.id {
-                    Divider().opacity(0.45)
+                    .padding(.vertical, 5)
+                    if day.id != days.last?.id {
+                        Divider().opacity(0.45)
+                    }
                 }
             }
+            .padding(18)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassEffect(.clear, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens the 10-day forecast details")
     }
 
     private func forecastCard(_ weather: WeatherSnapshot) -> some View {
