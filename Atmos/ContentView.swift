@@ -43,6 +43,7 @@ struct ContentView: View {
     @AppStorage("temperatureUnit") private var temperatureRaw = TemperatureUnit.fahrenheit.rawValue
     @AppStorage("windUnit") private var windRaw = WindUnit.mph.rawValue
     @AppStorage("precipitationUnit") private var precipitationRaw = PrecipitationUnit.inch.rawValue
+    @AppStorage("tabletDashboardLayout") private var tabletDashboardLayout = "pixel"
 
     private let service = WeatherService()
     private var temperatureUnit: TemperatureUnit { TemperatureUnit(rawValue: temperatureRaw) ?? .fahrenheit }
@@ -429,7 +430,20 @@ struct ContentView: View {
                                 await refreshAlerts(for: weather)
                             }
                             if !wide && !suppressWeatherBrief { weatherBrief(weather) }
-                            if wide {
+                            if wide && tabletDashboardLayout == "classic" {
+                                HStack(alignment: .top, spacing: 20) {
+                                    LazyVStack(spacing: 18) {
+                                        tabletForecastList(weather)
+                                    }
+                                    .frame(width: min(310, max(245, geometry.size.width * 0.30)))
+                                    LazyVStack(spacing: 18) {
+                                        hourlyCard(weather)
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .top)
+                                }
+                                detailsGrid(weather, columns: geometry.size.width >= 980 ? 3 : 2)
+                                radarCard(weather, isWide: true)
+                            } else if wide {
                                 hourlyCard(weather)
                                 detailsGrid(weather, columns: 3)
                                 radarCard(weather, isWide: true)
@@ -1136,6 +1150,20 @@ struct ContentView: View {
 
     private var settingsView: some View {
         Form {
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                Section("iPad layout") {
+                    Picker("Dashboard layout", selection: $tabletDashboardLayout) {
+                        Text("Pixel Weather (default)").tag("pixel")
+                        Text("Classic tablet layout").tag("classic")
+                    }
+                    .pickerStyle(.menu)
+                    Text(tabletDashboardLayout == "classic"
+                         ? "Shows the earlier two-column forecast and hourly layout, with weather details below."
+                         : "Uses the redesigned Pixel-inspired tablet dashboard.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
             Section("Temperature") {
                 Picker("", selection: $temperatureRaw) {
                     ForEach(TemperatureUnit.allCases) { unit in Text(unit.title).tag(unit.rawValue) }
@@ -2264,7 +2292,14 @@ private struct WeatherBackdrop: View {
     private var colors: [Color] {
         if code >= 95 { return [Color(red: 0.16, green: 0.20, blue: 0.38), Color(red: 0.10, green: 0.12, blue: 0.25)] }
         if !isDay { return [Color(red: 0.10, green: 0.16, blue: 0.34), Color(red: 0.04, green: 0.08, blue: 0.19)] }
-        if code >= 61 { return [Color(red: 0.72, green: 0.84, blue: 0.90), Color(red: 0.86, green: 0.92, blue: 0.95)] }
+        if (51...67).contains(code) || (80...82).contains(code) {
+            return [Color(red: 0.53, green: 0.59, blue: 0.66),
+                    Color(red: 0.65, green: 0.69, blue: 0.74),
+                    Color(red: 0.76, green: 0.78, blue: 0.81)]
+        }
+        if code >= 71 && code <= 77 {
+            return [Color(red: 0.72, green: 0.79, blue: 0.85), Color(red: 0.84, green: 0.88, blue: 0.92)]
+        }
         return [Color(red: 0.72, green: 0.88, blue: 0.95), Color(red: 0.83, green: 0.93, blue: 0.97), Color(red: 0.91, green: 0.96, blue: 0.98)]
     }
     var body: some View {
