@@ -28,6 +28,7 @@ struct ContentView: View {
     @State private var draggedPlaceID: String?
     @State private var isSavedLocationsExpanded = false
     @State private var navigationResetID = UUID()
+    @State private var selectedTabletForecastDayID: DailyForecast.ID?
     @AppStorage("weatherDetailsOrder") private var weatherDetailsOrderJSON = "[]"
     @State private var errorMessage: String?
     @State private var suppressWeatherBrief = false
@@ -449,7 +450,7 @@ struct ContentView: View {
                     let wide = geometry.size.width >= 720
                     ScrollView(showsIndicators: false) {
                         LazyVStack(spacing: wide ? 24 : 18) {
-                            if wide { tabletHero(weather) } else { hero(weather) }
+                            if wide { tabletHero(weather, selectedDay: selectedTabletForecastDay) } else { hero(weather) }
                             AlertsListView(weather: weather, alerts: activeAlerts, errorMessage: alertsErrorMessage) { hasPriorityAlert in
                                 withAnimation(.snappy(duration: 0.25)) {
                                     suppressWeatherBrief = hasPriorityAlert
@@ -472,7 +473,7 @@ struct ContentView: View {
                                 }
                                 radarCard(weather, isWide: true)
                             } else if wide {
-                                hourlyCard(weather)
+                                hourlyCard(weather, selectedDay: selectedTabletForecastDay)
                                 detailsGrid(weather, columns: 3)
                                 radarCard(weather, isWide: true)
                             } else {
@@ -539,6 +540,23 @@ struct ContentView: View {
         // Apply the selected location's appearance at the dashboard root as well
         // as the enclosing stack, so pushed sidebar destinations inherit it.
         .environment(\.colorScheme, weather.map { AtmosWeatherTheme.colorScheme(for: $0) } ?? appColorScheme)
+        .onChange(of: weather?.latitude) { _, _ in
+            selectedTabletForecastDayID = weather?.daily.first?.id
+        }
+        .onChange(of: weather?.longitude) { _, _ in
+            selectedTabletForecastDayID = weather?.daily.first?.id
+        }
+    }
+
+    private var selectedTabletForecastDay: DailyForecast? {
+        guard let weather else { return nil }
+        return weather.daily.first { $0.id == selectedTabletForecastDayID } ?? weather.daily.first
+    }
+
+    private func selectTabletForecastDay(_ day: DailyForecast) {
+        withAnimation(.snappy(duration: 0.28)) {
+            selectedTabletForecastDayID = day.id
+        }
     }
 
     private var currentLocationIsEnabled: Bool {
@@ -572,10 +590,12 @@ struct ContentView: View {
         AtmosWeatherTheme.isDark(weather)
     }
 
-    private func tabletHero(_ weather: WeatherSnapshot) -> some View {
+    private func tabletHero(_ weather: WeatherSnapshot, selectedDay: DailyForecast?) -> some View {
         let dark = hasDarkWeatherCanvas(weather)
+        let isToday = selectedDay.map { Calendar.current.isDateInToday(WeatherDateFormatting.day.date(from: $0.date) ?? .distantPast) } ?? true
+        let displayCode = selectedDay?.weatherCode ?? weather.current.weatherCode
         return ZStack(alignment: .leading) {
-            WeatherBackdrop(isDay: weather.current.isDay, code: weather.current.weatherCode)
+            WeatherBackdrop(isDay: isToday ? weather.current.isDay : true, code: displayCode)
             LinearGradient(
                 colors: dark
                     ? [Color.black.opacity(0.20), Color.black.opacity(0.05), Color.black.opacity(0.38)]
@@ -604,32 +624,51 @@ struct ContentView: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel(isSaved(weather) ? "Remove from saved places" : "Save this place")
                     }
-                    Text(lastUpdatedAt.map { "Updated \($0.formatted(date: .omitted, time: .shortened))" } ?? "Updating forecast…")
+                    Text(isToday
+                        ? (lastUpdatedAt.map { "Updated \($0.formatted(date: .omitted, time: .shortened))" } ?? "Updating forecast…")
+                        : (selectedDay?.date.formattedForecastDate ?? "Daily forecast"))
                         .font(.caption)
                         .foregroundStyle(dark ? Color.white.opacity(0.76) : Color.primary.opacity(0.65))
                     HStack(alignment: .firstTextBaseline, spacing: 14) {
-                        Text("\(Int(weather.current.temperature.rounded()))°")
-                            .font(.system(size: 104, weight: .light, design: .rounded))
-                            .monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
+                        if isToday {
+                            Text("\(Int(weather.current.temperature.rounded()))°")
+                                .font(.system(size: 104, weight: .light, design: .rounded))
+                                .monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
+                        } else if let selectedDay {
+                            Text("\(Int(selectedDay.high.rounded()))° / \(Int(selectedDay.low.rounded()))°")
+                                .font(.system(size: 76, weight: .light, design: .rounded))
+                                .monospacedDigit().minimumScaleFactor(0.55).lineLimit(1)
+                        }
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(WeatherSymbol.description(for: weather.current.weatherCode))
+                            Text(WeatherSymbol.description(for: displayCode))
                                 .font(.title3.weight(.medium))
-                            Text("Feels like \(Int(weather.current.feelsLike.rounded()))°")
-                                .font(.subheadline)
-                                .foregroundStyle(dark ? Color.white.opacity(0.82) : Color.primary.opacity(0.72))
-                            Text("H: \(Int(weather.current.high.rounded()))°  ·  L: \(Int(weather.current.low.rounded()))°")
-                                .font(.subheadline)
-                                .foregroundStyle(dark ? Color.white.opacity(0.78) : Color.primary.opacity(0.70))
+                            if isToday {
+                                Text("Feels like \(Int(weather.current.feelsLike.rounded()))°")
+                                    .font(.subheadline)
+                                    .foregroundStyle(dark ? Color.white.opacity(0.82) : Color.primary.opacity(0.72))
+                                Text("H: \(Int(weather.current.high.rounded()))°  ·  L: \(Int(weather.current.low.rounded()))°")
+                                    .font(.subheadline)
+                                    .foregroundStyle(dark ? Color.white.opacity(0.78) : Color.primary.opacity(0.70))
+                            } else if let selectedDay {
+                                Text("High / Low")
+                                    .font(.subheadline)
+                                    .foregroundStyle(dark ? Color.white.opacity(0.82) : Color.primary.opacity(0.72))
+                                Label("\(selectedDay.precipitationProbability)% chance of rain", systemImage: "drop.fill")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(dark ? Color.white.opacity(0.78) : Color.primary.opacity(0.70))
+                            }
                         }
                         .padding(.bottom, 9)
                     }
                 }
                 Spacer(minLength: 8)
                 VStack(spacing: 8) {
-                    Image(systemName: WeatherSymbol.symbol(for: weather.current.weatherCode, isDay: weather.current.isDay))
-                        .modifier(WeatherConditionSymbolStyle(weatherCode: weather.current.weatherCode))
+                    Image(systemName: WeatherSymbol.symbol(for: displayCode, isDay: isToday ? weather.current.isDay : true))
+                        .modifier(WeatherConditionSymbolStyle(weatherCode: displayCode))
                         .font(.system(size: 76, weight: .regular)).accessibilityHidden(true)
-                    Text(weather.current.windSpeed.formatted(.number.precision(.fractionLength(0))) + (windUnit == .mph ? " mph wind" : " km/h wind"))
+                    Text(isToday
+                        ? weather.current.windSpeed.formatted(.number.precision(.fractionLength(0))) + (windUnit == .mph ? " mph wind" : " km/h wind")
+                        : "Selected day")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(dark ? Color.white.opacity(0.80) : Color.primary.opacity(0.70))
                 }
@@ -655,17 +694,14 @@ struct ContentView: View {
                 Text("H / L").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
             }
             ForEach(Array(weather.daily.prefix(10))) { day in
-                if day.dayLabel == "Today" {
-                    tabletSidebarForecastRow(day, selected: true)
-                } else {
-                    NavigationLink {
-                        TenDayForecastView(weather: weather, temperatureUnit: temperatureUnit,
-                            initialSelectedDayID: day.id)
-                    } label: {
-                        tabletSidebarForecastRow(day, selected: false)
-                    }
-                    .buttonStyle(.plain)
+                Button {
+                    selectTabletForecastDay(day)
+                } label: {
+                    tabletSidebarForecastRow(day, selected: selectedTabletForecastDay?.id == day.id)
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(day.dayLabel), high \(Int(day.high.rounded())) degrees, low \(Int(day.low.rounded())) degrees")
+                .accessibilityAddTraits(selectedTabletForecastDay?.id == day.id ? .isSelected : [])
             }
         }
         .padding(.top, 3)
@@ -815,13 +851,25 @@ struct ContentView: View {
         }
     }
 
-    private func hourlyCard(_ weather: WeatherSnapshot) -> some View {
+    private func hourlyCard(_ weather: WeatherSnapshot, selectedDay: DailyForecast? = nil) -> some View {
+        let selectedHours: [HourlyForecast] = {
+            guard let selectedDay else { return Array(todayHourlyForecast(weather).prefix(12)) }
+            let dayHours = weather.hourly.filter { $0.time.hasPrefix(selectedDay.date) }
+            let isToday = Calendar.current.isDateInToday(WeatherDateFormatting.day.date(from: selectedDay.date) ?? .distantPast)
+            let upcoming = isToday
+                ? dayHours.filter { hour in
+                    guard let date = WeatherDateFormatting.hour.date(from: hour.time) else { return false }
+                    return date >= (Calendar.current.dateInterval(of: .hour, for: Date())?.start ?? Date())
+                }
+                : dayHours
+            return Array((upcoming.isEmpty && isToday ? dayHours : upcoming).prefix(12))
+        }()
         NavigationLink {
             HourlyForecastView(weather: weather, temperatureUnit: temperatureUnit)
         } label: {
             VStack(alignment: .leading, spacing: 15) {
                 HStack {
-                    sectionHeading("Hourly forecast", symbol: "clock")
+                    sectionHeading(selectedDay.map { "Hourly forecast · \($0.dayLabel)" } ?? "Hourly forecast", symbol: "clock")
                     Spacer()
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.semibold))
@@ -829,7 +877,7 @@ struct ContentView: View {
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 0) {
-                        ForEach(todayHourlyForecast(weather)) { hour in
+                        ForEach(selectedHours) { hour in
                             VStack(spacing: 10) {
                                 Text("\(Int(hour.temperature.rounded()))°")
                                     .font(.subheadline.weight(.semibold))
@@ -847,7 +895,8 @@ struct ContentView: View {
                                         .font(.caption)
                                         .foregroundStyle(.tertiary)
                                 }
-                                Text(hour.id == weather.hourly.first?.id ? "Now" : hour.hourLabel)
+                                Text(Calendar.current.isDateInToday(WeatherDateFormatting.day.date(from: selectedDay?.date ?? "") ?? .distantPast)
+                                     && hour.id == selectedHours.first?.id ? "Now" : hour.hourLabel)
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
@@ -877,9 +926,8 @@ struct ContentView: View {
             sectionHeading("10-day forecast", symbol: "calendar")
                 .foregroundStyle(.primary)
             ForEach(days) { day in
-                NavigationLink {
-                    TenDayForecastView(weather: weather, temperatureUnit: temperatureUnit,
-                                       initialSelectedDayID: day.id)
+                Button {
+                    selectTabletForecastDay(day)
                 } label: {
                     HStack(spacing: 10) {
                         VStack(alignment: .leading, spacing: 3) {
@@ -928,7 +976,8 @@ struct ContentView: View {
                     .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Opens this day's forecast")
+                .accessibilityHint("Selects this day's forecast in the main view")
+                .accessibilityAddTraits(selectedTabletForecastDay?.id == day.id ? .isSelected : [])
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
