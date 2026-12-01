@@ -36,17 +36,6 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen librsvg
 
-      - name: Prepare app icon asset
-        run: |
-          set -euo pipefail
-          SOURCE=".github/assets/AtmosAppIcon.svg"
-          ICON="Assets.xcassets/AppIcon.appiconset/AtmosAppIcon.png"
-          test -f "$SOURCE"
-          # Render the complete vector artwork at the exact iOS app-icon dimensions.
-          rsvg-convert --width 1024 --height 1024 "$SOURCE" --output "$ICON"
-          file "$ICON"
-          sips -g pixelWidth -g pixelHeight "$ICON"
-
       - name: Generate native Xcode project
         run: xcodegen generate
 

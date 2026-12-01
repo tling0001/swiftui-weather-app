@@ -180,7 +180,16 @@ struct ContentView: View {
     private var sidebarContent: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
-                if horizontalSizeClass == .regular {
+                if horizontalSizeClass == .regular && tabletDashboardLayout == "classic" {
+                    if sidebarSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        phoneSidebarContent
+                        if let weather {
+                            tabletSidebarForecast(weather)
+                        }
+                    } else {
+                        tabletSidebarSearchResults
+                    }
+                } else if horizontalSizeClass == .regular {
                     if let weather {
                         tabletSidebarLocationHeader(weather)
                         if sidebarSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
