@@ -1519,11 +1519,15 @@ private struct WeatherDetailSheet: View {
                     } else if title == "PRECIPITATION" {
                         VStack(alignment: .leading, spacing: 16) {
                             Text("Hourly forecast").font(.headline)
+                            let precipitationHours = Array(weather.hourly.filter {
+                                guard let date = WeatherDateFormatting.hour.date(from: $0.time) else { return false }
+                                return date >= Date()
+                            }.prefix(12))
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(alignment: .top, spacing: 15) {
-                                    ForEach(Array(weather.hourly.prefix(10))) { hour in
+                                    ForEach(Array(precipitationHours.prefix(12))) { hour in
                                         VStack(spacing: 8) {
-                                            Text(hour.id == weather.hourly.first?.id ? "NOW" : hour.hourLabel)
+                                            Text(hour.id == precipitationHours.first?.id ? "NOW" : hour.hourLabel)
                                                 .font(.caption2.weight(.medium))
                                                 .foregroundStyle(.secondary)
                                             Image(systemName: WeatherSymbol.symbol(for: hour.weatherCode))
@@ -1539,7 +1543,7 @@ private struct WeatherDetailSheet: View {
                             }
                             Text("Chance of precipitation").font(.subheadline.weight(.medium))
                             Chart {
-                                ForEach(Array(weather.hourly.prefix(12).enumerated()), id: \.offset) { point in
+                                ForEach(Array(precipitationHours.enumerated()), id: \.offset) { point in
                                     BarMark(x: .value("Hour", point.offset),
                                             y: .value("Chance", point.element.precipitationProbability))
                                         .foregroundStyle(.cyan.gradient)
@@ -1552,7 +1556,7 @@ private struct WeatherDetailSheet: View {
                                 AxisMarks(values: .automatic(desiredCount: 6)) { value in
                                     AxisValueLabel {
                                         if let index = value.as(Int.self) {
-                                            Text(weather.hourly.prefix(12).dropFirst(index).first?.hourLabel ?? "")
+                                            Text(precipitationHours.dropFirst(index).first?.hourLabel ?? "")
                                                 .font(.caption2)
                                                 .foregroundStyle(.secondary)
                                         }

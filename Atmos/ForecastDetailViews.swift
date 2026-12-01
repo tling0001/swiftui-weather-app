@@ -74,7 +74,7 @@ struct HourlyForecastView: View {
             guard let date = WeatherDateFormatting.hour.date(from: hour.time) else { return false }
             return date >= currentHour
         }
-        return Array((upcoming.isEmpty ? weather.hourly : upcoming).prefix(48))
+        return Array((upcoming.isEmpty ? weather.hourly : upcoming).prefix(12))
     }
     private var selected: HourlyForecast? {
         hours.first { $0.id == selectedHourID } ?? hours.first
@@ -298,7 +298,14 @@ struct TenDayForecastView: View {
     }
     private var selectedHours: [HourlyForecast] {
         guard let selectedDay else { return [] }
-        return weather.hourly.filter { $0.time.hasPrefix(selectedDay.date) }
+        let dayHours = weather.hourly.filter { $0.time.hasPrefix(selectedDay.date) }
+        let today = Calendar.current.isDateInToday(selectedDay.date.parsedForecastDate ?? .distantPast)
+        guard today else { return Array(dayHours.prefix(12)) }
+        let upcoming = dayHours.filter { hour in
+            guard let date = WeatherDateFormatting.hour.date(from: hour.time) else { return false }
+            return date >= Date()
+        }
+        return Array((upcoming.isEmpty ? dayHours : upcoming).prefix(12))
     }
     private var selectedHourAxisIndices: [Int] {
         Array(stride(from: 0, to: selectedHours.count, by: 4))
