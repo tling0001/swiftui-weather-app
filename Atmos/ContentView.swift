@@ -96,7 +96,6 @@ struct ContentView: View {
                         }
                     } else if let cached = WidgetWeatherCache.loadForecast() {
                         weather = cached
-                        await reload(cached)
                     } else {
                         await loadDefaultWeather()
                     }
@@ -153,6 +152,7 @@ struct ContentView: View {
             PlaceSwitcherSheet(
                 currentLocation: currentLocationWeather, savedPlaces: savedPlaces,
                 temperatureUnit: temperatureUnit, windUnit: windUnit, precipitationUnit: precipitationUnit,
+                fallbackColorScheme: dashboardColorScheme,
                 onSelectCurrent: { await selectCurrentLocation() },
                 onSelectSaved: { place in await selectSavedPlace(place) }
             )
@@ -291,7 +291,7 @@ struct ContentView: View {
                 sidebarSectionTitle("CURRENT LOCATION", symbol: "location.circle")
                 if let currentLocationWeather {
                     NavigationLink {
-                        dashboard.task { weather = currentLocationWeather }
+                        dashboard.task { await selectCurrentLocation() }
                     } label: {
                         HStack(spacing: 13) {
                             Image(systemName: WeatherSymbol.symbol(for: currentLocationWeather.current.weatherCode, isDay: currentLocationWeather.current.isDay))
@@ -1341,7 +1341,8 @@ struct ContentView: View {
     }
 
     private func reload(_ snapshot: WeatherSnapshot) async {
-        await loadWeather(latitude: snapshot.latitude, longitude: snapshot.longitude, name: snapshot.name, country: snapshot.country)
+        await loadWeather(latitude: snapshot.latitude, longitude: snapshot.longitude, name: snapshot.name,
+            country: snapshot.country, isCurrentLocation: isFollowingCurrentLocation)
     }
 
     private var currentPlaceID: String? {
@@ -2101,6 +2102,7 @@ private struct PlaceSwitcherSheet: View {
     let temperatureUnit: TemperatureUnit
     let windUnit: WindUnit
     let precipitationUnit: PrecipitationUnit
+    let fallbackColorScheme: ColorScheme
     let onSelectCurrent: () async -> Void
     let onSelectSaved: (SavedWeatherPlace) async -> Void
     @Environment(\.dismiss) private var dismiss
@@ -2150,11 +2152,11 @@ private struct PlaceSwitcherSheet: View {
                 .padding(.horizontal, 18).padding(.bottom, 28)
                 .frame(maxWidth: 680).frame(maxWidth: .infinity)
             }
-            .background { AtmosPageBackground(isDark: currentLocation.map { AtmosWeatherTheme.isDark($0) } ?? false) }
+            .background { AtmosPageBackground(isDark: currentLocation.map { AtmosWeatherTheme.isDark($0) } ?? (fallbackColorScheme == .dark)) }
             .navigationTitle("Choose a location").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } } }
         }
-        .environment(\.colorScheme, currentLocation.map { AtmosWeatherTheme.colorScheme(for: $0) } ?? .light)
+        .environment(\.colorScheme, currentLocation.map { AtmosWeatherTheme.colorScheme(for: $0) } ?? fallbackColorScheme)
     }
 }
 
@@ -2260,8 +2262,8 @@ private struct WeatherBackdrop: View {
     let code: Int
     private var colors: [Color] {
         if code >= 95 { return [Color(red: 0.16, green: 0.20, blue: 0.38), Color(red: 0.10, green: 0.12, blue: 0.25)] }
-        if code >= 61 { return [Color(red: 0.72, green: 0.84, blue: 0.90), Color(red: 0.86, green: 0.92, blue: 0.95)] }
         if !isDay { return [Color(red: 0.10, green: 0.16, blue: 0.34), Color(red: 0.04, green: 0.08, blue: 0.19)] }
+        if code >= 61 { return [Color(red: 0.72, green: 0.84, blue: 0.90), Color(red: 0.86, green: 0.92, blue: 0.95)] }
         return [Color(red: 0.72, green: 0.88, blue: 0.95), Color(red: 0.83, green: 0.93, blue: 0.97), Color(red: 0.91, green: 0.96, blue: 0.98)]
     }
     var body: some View {
