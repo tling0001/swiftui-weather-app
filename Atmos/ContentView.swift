@@ -48,7 +48,7 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             sidebarContent
-                .environment(\.colorScheme, appColorScheme)
+                .environment(\.colorScheme, sidebarColorScheme)
                 .modifier(SidebarSearchPresentation(isEnabled: horizontalSizeClass == .regular, query: $sidebarSearchQuery))
                 .task(id: sidebarSearchQuery) {
                     guard horizontalSizeClass == .regular else { return }
@@ -58,10 +58,11 @@ struct ContentView: View {
         } detail: {
             NavigationStack {
                 dashboard
-                    .environment(\.colorScheme, weather.map { AtmosWeatherTheme.colorScheme(for: $0) } ?? appColorScheme)
                     .navigationTitle("")
                     .navigationBarTitleDisplayMode(.large)
             }
+            .environment(\.colorScheme, dashboardColorScheme)
+            .toolbarColorScheme(dashboardColorScheme, for: .navigationBar)
             .id(navigationResetID)
         }
         .navigationSplitViewStyle(.balanced)
@@ -171,7 +172,7 @@ struct ContentView: View {
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 15)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(appColorScheme == .dark ? Color(red: 0.035, green: 0.055, blue: 0.16) : Color.clear,
+                                .background(sidebarColorScheme == .dark ? Color(red: 0.035, green: 0.055, blue: 0.16) : Color.clear,
                                             in: RoundedRectangle(cornerRadius: 25, style: .continuous))
                                 .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 25, style: .continuous))
                                 .contentShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
@@ -268,7 +269,7 @@ struct ContentView: View {
             }
             .background {
                 LinearGradient(
-                    colors: appColorScheme == .dark
+                    colors: sidebarColorScheme == .dark
                         ? [Color(red: 0.025, green: 0.035, blue: 0.12), Color(red: 0.055, green: 0.075, blue: 0.22)]
                         : [Color(red: 0.80, green: 0.88, blue: 0.97), Color(red: 0.91, green: 0.94, blue: 0.99)],
                     startPoint: .top, endPoint: .bottom
@@ -391,6 +392,17 @@ struct ContentView: View {
     private var currentLocationIsEnabled: Bool {
         locationManager.authorizationStatus == .authorizedAlways ||
         locationManager.authorizationStatus == .authorizedWhenInUse
+    }
+
+    // The active forecast is the source of truth for weather-themed UI.
+    // This keeps the sidebar, navigation chrome, and dashboard in sync when
+    // switching between saved cities and the current location.
+    private var dashboardColorScheme: ColorScheme {
+        weather.map { AtmosWeatherTheme.colorScheme(for: $0) } ?? appColorScheme
+    }
+
+    private var sidebarColorScheme: ColorScheme {
+        weather.map { AtmosWeatherTheme.colorScheme(for: $0) } ?? appColorScheme
     }
 
     private var appColorScheme: ColorScheme {
