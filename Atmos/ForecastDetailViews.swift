@@ -299,7 +299,7 @@ struct TenDayForecastView: View {
     private var selectedHours: [HourlyForecast] {
         guard let selectedDay else { return [] }
         let dayHours = weather.hourly.filter { $0.time.hasPrefix(selectedDay.date) }
-        let today = Calendar.current.isDateInToday(selectedDay.date.parsedForecastDate ?? .distantPast)
+        let today = Calendar.current.isDateInToday(WeatherDateFormatting.day.date(from: selectedDay.date) ?? .distantPast)
         guard today else { return Array(dayHours.prefix(12)) }
         let upcoming = dayHours.filter { hour in
             guard let date = WeatherDateFormatting.hour.date(from: hour.time) else { return false }
@@ -543,7 +543,7 @@ struct TenDayForecastView: View {
     }
 }
 
-private extension String {
+extension String {
     var shortWeekday: String {
         guard let date = WeatherDateFormatting.day.date(from: self) else { return self }
         return date.formatted(.dateTime.weekday(.abbreviated))
