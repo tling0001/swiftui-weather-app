@@ -1,0 +1,154 @@
+{
+  "fill": {
+    "linear-gradient": [
+      "srgb:0.78000,0.90000,0.98000,1.00000",
+      "srgb:0.94000,0.97000,1.00000,1.00000"
+    ]
+  },
+  "fill-specializations": [
+    {
+      "value": {
+        "linear-gradient": [
+          "srgb:0.78000,0.90000,0.98000,1.00000",
+          "srgb:0.94000,0.97000,1.00000,1.00000"
+        ]
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": "system-dark"
+    },
+    {
+      "appearance": "tinted",
+      "value": {
+        "solid": "srgb:0.12000,0.14000,0.18000,1.00000"
+      }
+    }
+  ],
+  "color-space-for-untagged-svg-colors": "srgb",
+  "supported-platforms": {
+    "squares": "shared"
+  },
+  "groups": [
+    {
+      "name": "Sun",
+      "lighting": "individual",
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.18
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.12
+      },
+      "layers": [
+        {
+          "name": "01 Sun silhouette",
+          "image-name": "01-Sun-Silhouette.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.00000,0.84000,0.06000,1.00000",
+                  "srgb:1.00000,0.57000,0.20000,1.00000"
+                ]
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.00000,0.83000,0.08000,1.00000",
+                  "srgb:1.00000,0.55000,0.22000,1.00000"
+                ]
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "linear-gradient": [
+                  "extended-gray:0.92000,1.00000",
+                  "extended-gray:0.68000,1.00000"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 Sun center",
+          "image-name": "02-Sun-Center.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.00000,0.96000,0.48000,1.00000",
+                  "srgb:1.00000,0.77000,0.20000,1.00000"
+                ]
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.00000,0.96000,0.55000,1.00000",
+                  "srgb:1.00000,0.73000,0.18000,1.00000"
+                ]
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:0.78000,1.00000"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cloud",
+      "lighting": "individual",
+      "specular": true,
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.22
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.16
+      },
+      "layers": [
+        {
+          "name": "03 Cloud",
+          "image-name": "03-Cloud.svg",
+          "fill-specializations": [
+            {
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.00000,1.00000,1.00000,1.00000",
+                  "srgb:1.00000,0.91000,0.91000,1.00000"
+                ]
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:1.00000,1.00000,1.00000,1.00000",
+                  "srgb:0.80000,0.87000,0.96000,1.00000"
+                ]
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "extended-gray:1.00000,1.00000"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
