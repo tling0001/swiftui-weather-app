@@ -729,20 +729,23 @@ struct ContentView: View {
                 Text("\(Int(day.low.rounded()))°").font(.caption).monospacedDigit().foregroundStyle(.secondary)
             }.frame(width: 34, alignment: .trailing)
         }
-        .padding(.horizontal, 10).padding(.vertical, 10)
+        .padding(.horizontal, 13)
+        .padding(.vertical, 13)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            let isRainyGray = (51...67).contains(weather?.current.weatherCode ?? -1)
-                || (80...82).contains(weather?.current.weatherCode ?? -1)
-            if isRainyGray {
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .fill(Color.white.opacity(selected ? 0.30 : 0.14))
-            } else if selected {
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .fill(Color.accentColor.opacity(sidebarColorScheme == .dark ? 0.24 : 0.14))
+        .background(
+            sidebarColorScheme == .dark
+                ? Color(red: 0.035, green: 0.055, blue: 0.16)
+                : Color.clear,
+            in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+        )
+        .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay {
+            if selected {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(sidebarColorScheme == .dark ? 0.16 : 0.10), lineWidth: 1)
             }
         }
-        .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     private func hero(_ weather: WeatherSnapshot) -> some View {
