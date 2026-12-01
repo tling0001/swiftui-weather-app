@@ -246,6 +246,9 @@ struct ContentView: View {
                     }
                         }
                     }
+                    if horizontalSizeClass == .regular, let weather {
+                        tabletSidebarForecast(weather)
+                    }
                 }
                 .padding(.horizontal, 14)
                 .padding(.bottom, 24)
@@ -297,8 +300,8 @@ struct ContentView: View {
                 GeometryReader { geometry in
                     let wide = geometry.size.width >= 720
                     ScrollView(showsIndicators: false) {
-                        LazyVStack(spacing: 20) {
-                            hero(weather)
+                        LazyVStack(spacing: wide ? 24 : 18) {
+                            if wide { tabletHero(weather) } else { hero(weather) }
                             AlertsListView(weather: weather, alerts: activeAlerts, errorMessage: alertsErrorMessage) { hasPriorityAlert in
                                 withAnimation(.snappy(duration: 0.25)) {
                                     suppressWeatherBrief = hasPriorityAlert
@@ -308,14 +311,8 @@ struct ContentView: View {
                             }
                             if !suppressWeatherBrief { weatherBrief(weather) }
                             if wide {
-                                HStack(alignment: .top, spacing: 18) {
-                                    tabletForecastList(weather)
-                                        .frame(maxWidth: .infinity, alignment: .top)
-                                    hourlyCard(weather)
-                                        .frame(maxWidth: .infinity, alignment: .top)
-                                    detailsCard(weather)
-                                        .frame(maxWidth: .infinity, alignment: .top)
-                                }
+                                hourlyCard(weather)
+                                detailsGrid(weather, columns: 3)
                                 radarCard(weather)
                             } else {
                                 hourlyCard(weather)
@@ -325,10 +322,10 @@ struct ContentView: View {
                             }
                             attribution
                         }
-                        .frame(maxWidth: 1240)
+                        .frame(maxWidth: wide ? 1360 : 760)
                         .frame(maxWidth: .infinity)
-                        .padding(.horizontal, wide ? 28 : 18)
-                        .padding(.top, 12)
+                        .padding(.horizontal, wide ? 34 : 16)
+                        .padding(.top, wide ? 22 : 10)
                         .padding(.bottom, 32)
                     }
                     .refreshable { await reload(weather) }
@@ -412,6 +409,100 @@ struct ContentView: View {
 
     private func hasDarkWeatherCanvas(_ weather: WeatherSnapshot) -> Bool {
         AtmosWeatherTheme.isDark(weather)
+    }
+
+    private func tabletHero(_ weather: WeatherSnapshot) -> some View {
+        HStack(alignment: .center, spacing: 28) {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 10) {
+                    Text(weather.locationTitle)
+                        .font(.title2.weight(.semibold))
+                        .lineLimit(1)
+                    Button { toggleSaved(weather) } label: {
+                        Image(systemName: isSaved(weather) ? "star.fill" : "star")
+                            .font(.title3)
+                            .frame(width: 38, height: 38)
+                            .glassEffect(.clear.interactive(), in: Circle())
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(isSaved(weather) ? "Remove from saved places" : "Save this place")
+                }
+                Text(lastUpdatedAt.map { "Updated \\($0.formatted(date: .omitted, time: .shortened))" } ?? "Updating forecast…")
+                    .font(.caption)
+                    .foregroundStyle(hasDarkWeatherCanvas(weather) ? Color.white.opacity(0.76) : Color.primary.opacity(0.65))
+                HStack(alignment: .firstTextBaseline, spacing: 14) {
+                    Text("\\(Int(weather.current.temperature.rounded()))°")
+                        .font(.system(size: 94, weight: .light, design: .rounded))
+                        .monospacedDigit()
+                        .minimumScaleFactor(0.6)
+                        .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Feels like \\(Int(weather.current.feelsLike.rounded()))°")
+                            .font(.title3)
+                        Text("H: \\(Int(weather.current.high.rounded()))°  ·  L: \\(Int(weather.current.low.rounded()))°")
+                            .font(.subheadline)
+                            .foregroundStyle(hasDarkWeatherCanvas(weather) ? Color.white.opacity(0.78) : Color.primary.opacity(0.72))
+                    }
+                    .padding(.bottom, 9)
+                }
+            }
+            Spacer(minLength: 12)
+            VStack(spacing: 8) {
+                Image(systemName: WeatherSymbol.symbol(for: weather.current.weatherCode, isDay: weather.current.isDay))
+                    .modifier(WeatherConditionSymbolStyle(weatherCode: weather.current.weatherCode))
+                    .font(.system(size: 76, weight: .regular))
+                    .accessibilityHidden(true)
+                Text(WeatherSymbol.description(for: weather.current.weatherCode))
+                    .font(.title3.weight(.medium))
+                    .multilineTextAlignment(.center)
+                Text(weather.current.windSpeed.formatted(.number.precision(.fractionLength(0))) + (windUnit == .mph ? " mph wind" : " km/h wind"))
+                    .font(.subheadline)
+                    .foregroundStyle(hasDarkWeatherCanvas(weather) ? Color.white.opacity(0.76) : Color.primary.opacity(0.68))
+            }
+            .frame(minWidth: 180, maxWidth: 260)
+        }
+        .foregroundStyle(hasDarkWeatherCanvas(weather) ? Color.white : Color.primary)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 172, alignment: .leading)
+    }
+
+    private func tabletSidebarForecast(_ weather: WeatherSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 11) {
+            sidebarSectionTitle("10-DAY FORECAST", symbol: "calendar")
+            ForEach(Array(weather.daily.prefix(10))) { day in
+                HStack(spacing: 9) {
+                    Text(day.dayLabel == "Today" ? "Today" : String(day.dayLabel.prefix(3)))
+                        .font(.subheadline.weight(day.dayLabel == "Today" ? .semibold : .regular))
+                        .frame(width: 43, alignment: .leading)
+                    Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
+                        .modifier(WeatherConditionSymbolStyle(weatherCode: day.weatherCode))
+                        .font(.system(size: 19))
+                        .frame(width: 24)
+                    Spacer(minLength: 0)
+                    if day.precipitationProbability > 0 {
+                        Text("\\(day.precipitationProbability)%")
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.cyan)
+                    }
+                    Text("\\(Int(day.high.rounded()))°")
+                        .font(.subheadline.weight(.semibold))
+                        .monospacedDigit()
+                        .frame(width: 32, alignment: .trailing)
+                    Text("\\(Int(day.low.rounded()))°")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                        .frame(width: 32, alignment: .trailing)
+                }
+                .padding(.vertical, 6)
+                if day.id != weather.daily.prefix(10).last?.id {
+                    Divider().opacity(0.35)
+                }
+            }
+        }
+        .padding(.top, 8)
     }
 
     private func hero(_ weather: WeatherSnapshot) -> some View {
