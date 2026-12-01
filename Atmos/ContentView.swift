@@ -867,7 +867,7 @@ struct ContentView: View {
                 : dayHours
             return Array((upcoming.isEmpty && isToday ? dayHours : upcoming).prefix(12))
         }()
-        NavigationLink {
+        return NavigationLink {
             HourlyForecastView(weather: weather, temperatureUnit: temperatureUnit)
         } label: {
             VStack(alignment: .leading, spacing: 15) {
