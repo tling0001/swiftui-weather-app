@@ -191,9 +191,12 @@ struct ContentView: View {
             .presentationBackground(.clear)
         }
         .sheet(isPresented: $showingSearch) {
-            CitySearchSheet(weather: weather, fallbackColorScheme: appColorScheme) { place in
-                selectSearchPlace(place)
-            }
+            CitySearchSheet(
+                weather: weather,
+                fallbackColorScheme: appColorScheme,
+                onSelect: { place in await selectSearchPlace(place) },
+                onAdd: { place in saveSearchPlace(place) }
+            )
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .presentationBackground(.clear)
@@ -451,7 +454,7 @@ struct ContentView: View {
                     description: Text("Try another city or ZIP code.")).frame(minHeight: 120)
             } else {
                 ForEach(sidebarSearchResults) { place in
-                    Button { selectSearchPlace(place) } label: { SearchPlaceRow(place: place) }
+                    Button { Task { await selectSearchPlace(place) } } label: { SearchPlaceRow(place: place) }
                         .buttonStyle(.plain)
                 }
             }
@@ -1356,10 +1359,15 @@ struct ContentView: View {
     }
 
     @MainActor
-    private func selectSearchPlace(_ place: GeocodingResult) {
-        isFollowingCurrentLocation = false
+    private func saveSearchPlace(_ place: GeocodingResult) {
         let saved = SavedWeatherPlace(place)
         if !savedPlaces.contains(saved) { save(savedPlaces + [saved]) }
+    }
+
+    @MainActor
+    private func selectSearchPlace(_ place: GeocodingResult) async {
+        isFollowingCurrentLocation = false
+        saveSearchPlace(place)
         sidebarSearchQuery = ""
         sidebarSearchResults = []
         isSidebarSearchFocused = false
@@ -1367,10 +1375,8 @@ struct ContentView: View {
             columnVisibility = .detailOnly
         }
         navigationResetID = UUID()
-        Task { @MainActor in
-            await loadWeather(latitude: place.latitude, longitude: place.longitude,
-                name: place.name, country: place.country ?? "")
-        }
+        await loadWeather(latitude: place.latitude, longitude: place.longitude,
+            name: place.name, country: place.country ?? "")
     }
 
     private func loadDefaultWeather() async {
@@ -2271,7 +2277,6 @@ private struct SearchPlaceRow: View {
                 Text(place.subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 4)
-            Image(systemName: "plus.circle").font(.title3).foregroundStyle(.secondary)
         }
         .padding(.horizontal, 13).padding(.vertical, 13)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -2357,9 +2362,12 @@ private struct PlaceSwitcherSheet: View {
         }
         .environment(\.colorScheme, currentLocation.map { AtmosWeatherTheme.colorScheme(for: $0) } ?? fallbackColorScheme)
         .sheet(isPresented: $showingAddLocationSearch) {
-            CitySearchSheet(weather: currentLocation, fallbackColorScheme: fallbackColorScheme) { place in
-                await onAddPlace(place)
-            }
+            CitySearchSheet(
+                weather: currentLocation,
+                fallbackColorScheme: fallbackColorScheme,
+                onSelect: onAddPlace,
+                onAdd: onAddPlace
+            )
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .presentationBackground(.clear)
@@ -2371,6 +2379,7 @@ private struct CitySearchSheet: View {
     let weather: WeatherSnapshot?
     let fallbackColorScheme: ColorScheme
     let onSelect: (GeocodingResult) async -> Void
+    let onAdd: (GeocodingResult) async -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var results: [GeocodingResult] = []
@@ -2407,15 +2416,32 @@ private struct CitySearchSheet: View {
                             .padding(.horizontal, 5)
                             .padding(.top, 8)
                         ForEach(results) { place in
-                            Button {
-                                Task {
-                                    await onSelect(place)
-                                    dismiss()
+                            HStack(spacing: 8) {
+                                Button {
+                                    Task {
+                                        dismiss()
+                                        await onSelect(place)
+                                    }
+                                } label: {
+                                    SearchPlaceRow(place: place)
                                 }
-                            } label: {
-                                SearchPlaceRow(place: place)
+                                .buttonStyle(.plain)
+
+                                Button {
+                                    Task {
+                                        await onAdd(place)
+                                        dismiss()
+                                    }
+                                } label: {
+                                    Image(systemName: "plus.circle.fill")
+                                        .font(.title2)
+                                        .foregroundStyle(.secondary)
+                                        .frame(width: 48, height: 64)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Add \(place.name) to saved locations")
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }
