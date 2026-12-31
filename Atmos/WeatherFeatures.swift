@@ -225,10 +225,10 @@ struct RadarFrameCatalog: Sendable {
         let lastTime = Double(last.time)
 
         while targetTime <= lastTime {
-            guard let candidate = available
+            let candidate = available
                 .filter { !selectedTimes.contains($0.time) }
-                .min(by: { abs(Double($0.time) - targetTime) < abs(Double($1.time) - targetTime) }),
-                  abs(Double(candidate.time) - targetTime) <= interval / 2 else {
+                .min(by: { abs(Double($0.time) - targetTime) < abs(Double($1.time) - targetTime) })
+            guard let candidate, abs(Double(candidate.time) - targetTime) <= interval / 2 else {
                 targetTime += interval
                 continue
             }
