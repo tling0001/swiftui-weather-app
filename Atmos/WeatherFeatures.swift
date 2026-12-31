@@ -215,6 +215,37 @@ struct RadarFrameCatalog: Sendable {
     let host: String
     let frames: [RadarFrame]
 
+    func hourlyFrames(around now: Date) -> [RadarFrame] {
+        let nowTime = now.timeIntervalSince1970
+        let available = frames
+            .filter { abs(Double($0.time) - nowTime) <= 6 * 60 * 60 }
+            .sorted { $0.time < $1.time }
+        var selected: [RadarFrame] = []
+        var selectedTimes = Set<Int>()
+
+        for hourOffset in -6...6 {
+            let targetTime = nowTime + Double(hourOffset * 60 * 60)
+            let candidate: RadarFrame?
+            if hourOffset == 0 {
+                let unselected = available.filter { !selectedTimes.contains($0.time) }
+                candidate = unselected.last { Double($0.time) <= nowTime }
+                    ?? unselected.min { abs(Double($0.time) - targetTime) < abs(Double($1.time) - targetTime) }
+            } else {
+                candidate = available
+                    .filter { !selectedTimes.contains($0.time) }
+                    .min { abs(Double($0.time) - targetTime) < abs(Double($1.time) - targetTime) }
+            }
+
+            guard let candidate,
+                  !selectedTimes.contains(candidate.time),
+                  abs(Double(candidate.time) - targetTime) <= 35 * 60 else { continue }
+            selected.append(candidate)
+            selectedTimes.insert(candidate.time)
+        }
+
+        return selected.sorted { $0.time < $1.time }
+    }
+
     static func fetch() async throws -> RadarFrameCatalog {
         let url = URL(string: "https://api.rainviewer.com/public/weather-maps.json")!
         let (data, response) = try await URLSession.shared.data(from: url)
