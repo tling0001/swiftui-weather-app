@@ -13,6 +13,7 @@ struct ContentView: View {
     @State private var alertRequestID = UUID()
     @State private var currentLocationWeather: WeatherSnapshot?
     @State private var isLoading = false
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var showingSearch = false
     @State private var showingPlaceSwitcher = false
     @State private var isFollowingCurrentLocation = false
@@ -58,7 +59,7 @@ struct ContentView: View {
     }
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
             sidebarContent
                 .environment(\.colorScheme, sidebarColorScheme)
                 .task(id: sidebarSearchQuery) {
@@ -139,6 +140,7 @@ struct ContentView: View {
                         locationManager.requestLocation()
                     }
                 } else {
+                    isFollowingCurrentLocation = true
                     locationManager.requestLocation()
                 }
             }
@@ -156,9 +158,20 @@ struct ContentView: View {
                 currentLocationWeather = nil
                 if !hasCompletedInitialWeatherSelection && status != .notDetermined {
                     Task { await loadDefaultWeather() }
+                } else if isFollowingCurrentLocation && status != .notDetermined {
+                    isFollowingCurrentLocation = false
+                    errorMessage = "Location access is disabled. Allow access in Settings or choose a city."
                 }
             } else if isFollowingCurrentLocation {
                 locationManager.requestLocation()
+            }
+        }
+        .onChange(of: locationManager.locationErrorMessage) { _, message in
+            guard let message, isFollowingCurrentLocation else { return }
+            if !hasCompletedInitialWeatherSelection {
+                Task { await loadDefaultWeather() }
+            } else {
+                errorMessage = "Couldn’t determine your location: \(message)"
             }
         }
         .sheet(isPresented: $showingPlaceSwitcher) {
@@ -179,7 +192,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showingSearch) {
             CitySearchSheet(weather: weather, fallbackColorScheme: appColorScheme) { place in
-                await selectSearchPlace(place)
+                selectSearchPlace(place)
             }
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
@@ -349,7 +362,7 @@ struct ContentView: View {
                     }
                     .buttonStyle(.plain)
                 } else {
-                    Button { locationManager.requestLocation() } label: {
+                    Button { Task { await selectCurrentLocation() } } label: {
                         Label("Use current location", systemImage: "location.fill")
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(16)
@@ -438,7 +451,7 @@ struct ContentView: View {
                     description: Text("Try another city or ZIP code.")).frame(minHeight: 120)
             } else {
                 ForEach(sidebarSearchResults) { place in
-                    Button { Task { await selectSearchPlace(place) } } label: { SearchPlaceRow(place: place) }
+                    Button { selectSearchPlace(place) } label: { SearchPlaceRow(place: place) }
                         .buttonStyle(.plain)
                 }
             }
@@ -1321,6 +1334,11 @@ struct ContentView: View {
 
     @MainActor
     private func selectCurrentLocation() async {
+        if locationManager.authorizationStatus == .denied || locationManager.authorizationStatus == .restricted {
+            isFollowingCurrentLocation = false
+            errorMessage = "Location access is disabled. Allow access in Settings or choose a city."
+            return
+        }
         isFollowingCurrentLocation = true
         if let coordinate = locationManager.coordinate {
             await loadWeather(latitude: coordinate.latitude, longitude: coordinate.longitude,
@@ -1337,16 +1355,22 @@ struct ContentView: View {
         navigationResetID = UUID()
     }
 
-    private func selectSearchPlace(_ place: GeocodingResult) async {
+    @MainActor
+    private func selectSearchPlace(_ place: GeocodingResult) {
         isFollowingCurrentLocation = false
-        await loadWeather(latitude: place.latitude, longitude: place.longitude,
-            name: place.name, country: place.country ?? "")
         let saved = SavedWeatherPlace(place)
         if !savedPlaces.contains(saved) { save(savedPlaces + [saved]) }
         sidebarSearchQuery = ""
         sidebarSearchResults = []
         isSidebarSearchFocused = false
+        if horizontalSizeClass != .regular {
+            columnVisibility = .detailOnly
+        }
         navigationResetID = UUID()
+        Task { @MainActor in
+            await loadWeather(latitude: place.latitude, longitude: place.longitude,
+                name: place.name, country: place.country ?? "")
+        }
     }
 
     private func loadDefaultWeather() async {

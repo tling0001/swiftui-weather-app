@@ -6,6 +6,7 @@ import Foundation
 final class LocationManager: NSObject, ObservableObject, @preconcurrency CLLocationManagerDelegate {
     @Published private(set) var coordinate: CLLocationCoordinate2D?
     @Published private(set) var authorizationStatus: CLAuthorizationStatus = .notDetermined
+    @Published private(set) var locationErrorMessage: String?
     private let manager = CLLocationManager()
 
     override init() {
@@ -16,6 +17,7 @@ final class LocationManager: NSObject, ObservableObject, @preconcurrency CLLocat
     }
 
     func requestLocation() {
+        locationErrorMessage = nil
         switch manager.authorizationStatus {
         case .notDetermined:
             manager.requestWhenInUseAuthorization()
@@ -38,6 +40,6 @@ final class LocationManager: NSObject, ObservableObject, @preconcurrency CLLocat
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        // Location is optional; the user can always search for a city instead.
+        locationErrorMessage = error.localizedDescription
     }
 }
