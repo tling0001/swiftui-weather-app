@@ -277,11 +277,13 @@ private struct RainRadarMapRepresentable: UIViewRepresentable {
         map.showsScale = true
         map.pointOfInterestFilter = .excludingAll
         map.setRegion(MKCoordinateRegion(center: coordinate, latitudinalMeters: 520_000, longitudinalMeters: 520_000), animated: false)
+        context.coordinator.updateLocation(coordinate, on: map)
         context.coordinator.updateFrame(path: framePath, host: radarHost, on: map)
         return map
     }
 
     func updateUIView(_ map: MKMapView, context: Context) {
+        context.coordinator.updateLocation(coordinate, on: map)
         if abs(map.centerCoordinate.latitude - coordinate.latitude) > 0.01 || abs(map.centerCoordinate.longitude - coordinate.longitude) > 0.01 {
             map.setRegion(MKCoordinateRegion(center: coordinate, latitudinalMeters: 520_000, longitudinalMeters: 520_000), animated: true)
         }
@@ -297,6 +299,33 @@ private struct RainRadarMapRepresentable: UIViewRepresentable {
 
         private var overlay: MKTileOverlay?
         private var currentTemplate: String?
+        private var locationAnnotation: MKPointAnnotation?
+
+        func updateLocation(_ coordinate: CLLocationCoordinate2D, on map: MKMapView) {
+            if let locationAnnotation {
+                locationAnnotation.coordinate = coordinate
+            } else {
+                let annotation = MKPointAnnotation()
+                annotation.coordinate = coordinate
+                annotation.title = "Forecast location"
+                locationAnnotation = annotation
+                map.addAnnotation(annotation)
+            }
+        }
+
+        func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+            guard annotation === locationAnnotation else { return nil }
+            let identifier = "ForecastLocationMarker"
+            let marker = mapView.dequeueReusableAnnotationView(withIdentifier: identifier) as? MKMarkerAnnotationView
+                ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: identifier)
+            marker.annotation = annotation
+            marker.markerTintColor = .systemBlue
+            marker.glyphImage = UIImage(systemName: "location.fill")
+            marker.glyphTintColor = .white
+            marker.displayPriority = .required
+            marker.canShowCallout = true
+            return marker
+        }
 
         func updateFrame(path: String?, host: String, on map: MKMapView) {
             if let path {
