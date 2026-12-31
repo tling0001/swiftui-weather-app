@@ -584,11 +584,12 @@ extension String {
 struct RadarDetailView: View {
     let weather: WeatherSnapshot
     @State private var catalog: RadarFrameCatalog?
+    @State private var frames: [RadarFrame] = []
     @State private var selectedIndex = 0
     @State private var isPlaying = false
     @State private var loadError: String?
+    @State private var frameReferenceDate = Date()
 
-    private var frames: [RadarFrame] { catalog?.frames ?? [] }
     private var selectedFrame: RadarFrame? { frames.indices.contains(selectedIndex) ? frames[selectedIndex] : nil }
 
     var body: some View {
@@ -637,11 +638,9 @@ struct RadarDetailView: View {
                         step: 1
                     )
                     HStack {
-                        Text(frames.first?.date.formatted(date: .omitted, time: .shortened) ?? "")
+                        Text(frames.first.map { timeOffsetLabel(for: $0) } ?? "")
                         Spacer()
-                        Text("NOW")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(.secondary)
+                        Text(frames.last.map { timeOffsetLabel(for: $0) } ?? "")
                     }
                     .font(.caption2.monospacedDigit())
                 }
@@ -652,7 +651,7 @@ struct RadarDetailView: View {
                 HStack {
                     Label("RainViewer", systemImage: "dot.radiowaves.left.and.right")
                     Spacer()
-                    Text("Past and forecast frames").foregroundStyle(.secondary)
+                    Text("15-min steps · full available range").foregroundStyle(.secondary)
                 }
                 .font(.caption2)
             }
@@ -681,12 +680,29 @@ struct RadarDetailView: View {
     private func loadFrames() async {
         do {
             let result = try await RadarFrameCatalog.fetch()
+            frameReferenceDate = .now
+            let sampledFrames = result.sampledFrames(every: 15 * 60)
+            guard !sampledFrames.isEmpty else {
+                loadError = "No radar frames are currently available."
+                return
+            }
             catalog = result
-            let now = Int(Date().timeIntervalSince1970)
-            selectedIndex = result.frames.lastIndex(where: { $0.time <= now }) ?? max(0, result.frames.count - 1)
+            frames = sampledFrames
+            selectedIndex = frames.lastIndex(where: { $0.date <= frameReferenceDate }) ?? max(0, frames.count - 1)
             loadError = nil
         } catch {
             loadError = "Radar frames are temporarily unavailable. Pull to try again."
         }
+    }
+
+    private func timeOffsetLabel(for frame: RadarFrame) -> String {
+        let offset = frame.date.timeIntervalSince(frameReferenceDate)
+        let minutes = Int(abs(offset) / 60)
+        guard minutes >= 5 else { return "Now" }
+        if minutes >= 60 {
+            let hours = minutes / 60
+            return offset < 0 ? "\(hours)h ago" : "+\(hours)h"
+        }
+        return offset < 0 ? "\(minutes)m ago" : "+\(minutes)m"
     }
 }

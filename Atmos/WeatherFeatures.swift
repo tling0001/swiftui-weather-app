@@ -215,6 +215,34 @@ struct RadarFrameCatalog: Sendable {
     let host: String
     let frames: [RadarFrame]
 
+    func sampledFrames(every interval: TimeInterval) -> [RadarFrame] {
+        guard interval > 0 else { return [] }
+        let available = frames.sorted { $0.time < $1.time }
+        guard let first = available.first, let last = available.last else { return [] }
+        var selected: [RadarFrame] = []
+        var selectedTimes = Set<Int>()
+        var targetTime = Double(first.time)
+        let lastTime = Double(last.time)
+
+        while targetTime <= lastTime {
+            guard let candidate = available
+                .filter { !selectedTimes.contains($0.time) }
+                .min(by: { abs(Double($0.time) - targetTime) < abs(Double($1.time) - targetTime) }),
+                  abs(Double(candidate.time) - targetTime) <= interval / 2 else {
+                targetTime += interval
+                continue
+            }
+            selected.append(candidate)
+            selectedTimes.insert(candidate.time)
+            targetTime += interval
+        }
+
+        for endpoint in [first, last] where !selectedTimes.contains(endpoint.time) {
+            selected.append(endpoint)
+        }
+        return selected.sorted { $0.time < $1.time }
+    }
+
     static func fetch() async throws -> RadarFrameCatalog {
         let url = URL(string: "https://api.rainviewer.com/public/weather-maps.json")!
         let (data, response) = try await URLSession.shared.data(from: url)
