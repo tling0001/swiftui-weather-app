@@ -2003,7 +2003,6 @@ private struct WeatherAlertStatus: View {
 }
 
 private struct SavedCityRow: View {
-    @Environment(\.colorScheme) private var colorScheme
     let place: SavedWeatherPlace
     let temperatureUnit: TemperatureUnit
     let windUnit: WindUnit
@@ -2046,8 +2045,6 @@ private struct SavedCityRow: View {
         .padding(.horizontal, 13)
         .padding(.vertical, 13)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(colorScheme == .dark ? Color(red: 0.035, green: 0.055, blue: 0.16) : Color.clear,
-                    in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .glassEffect(.clear.interactive(), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .task(id: "\(place.id)-\(temperatureUnit.rawValue)-\(windUnit.rawValue)-\(precipitationUnit.rawValue)") {
