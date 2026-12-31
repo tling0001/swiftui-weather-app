@@ -36,7 +36,7 @@ private struct WidgetWeatherSymbolStyle: ViewModifier {
         case "sun.max.fill", "moon.stars.fill":
             content.symbolRenderingMode(.monochrome).foregroundStyle(.yellow)
         case "cloud.sun.fill", "cloud.moon.fill":
-            content.symbolRenderingMode(.palette).foregroundStyle(cloudColor, .yellow)
+            content.symbolRenderingMode(.palette).foregroundStyle(.yellow, cloudColor)
         case "cloud.drizzle.fill", "cloud.rain.fill", "cloud.heavyrain.fill":
             content.symbolRenderingMode(.palette).foregroundStyle(cloudColor, precipitationColor)
         case "cloud.snow.fill":
