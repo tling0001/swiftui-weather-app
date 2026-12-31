@@ -48,6 +48,7 @@ struct DailyForecast: Identifiable, Codable, Sendable {
     let low: Double
     let weatherCode: Int
     let precipitationProbability: Int
+    let precipitationAmount: Double?
     var id: String { date }
 
     var dayLabel: String {
@@ -104,13 +105,14 @@ struct ForecastResponse: Decodable {
     struct Daily: Decodable {
         enum CodingKeys: String, CodingKey {
             case time, temperature_2m_max, temperature_2m_min, weather_code
-            case precipitation_probability_max, sunrise, sunset, uv_index_max
+            case precipitation_probability_max, precipitation_sum, sunrise, sunset, uv_index_max
         }
         let time: [String]
         let temperature_2m_max: [Double]
         let temperature_2m_min: [Double]
         let weather_code: [Int]
         let precipitation_probability_max: [Int?]
+        let precipitation_sum: [Double?]
         let sunrise: [String?]
         let sunset: [String?]
         let uv_index_max: [Double?]
@@ -122,6 +124,7 @@ struct ForecastResponse: Decodable {
             temperature_2m_min = try values.decode([Double].self, forKey: .temperature_2m_min)
             weather_code = try values.decode([Int].self, forKey: .weather_code)
             precipitation_probability_max = try values.decodeIfPresent([Int?].self, forKey: .precipitation_probability_max) ?? []
+            precipitation_sum = try values.decodeIfPresent([Double?].self, forKey: .precipitation_sum) ?? []
             sunrise = try values.decodeIfPresent([String?].self, forKey: .sunrise) ?? []
             sunset = try values.decodeIfPresent([String?].self, forKey: .sunset) ?? []
             uv_index_max = try values.decodeIfPresent([Double?].self, forKey: .uv_index_max) ?? []
@@ -156,6 +159,18 @@ enum WeatherSymbol {
         case 95, 96, 99: return "cloud.bolt.rain.fill"
         default: return "cloud.sun.fill"
         }
+    }
+
+    static func precipitationSymbol(for code: Int) -> String {
+        isSnowing(code) ? "snowflake" : "drop.fill"
+    }
+
+    static func precipitationName(for code: Int) -> String {
+        isSnowing(code) ? "Snow" : "Rain"
+    }
+
+    private static func isSnowing(_ code: Int) -> Bool {
+        (71...77).contains(code) || (85...86).contains(code)
     }
 
     static func description(for code: Int) -> String {

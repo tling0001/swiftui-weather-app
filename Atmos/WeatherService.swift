@@ -83,7 +83,7 @@ struct WeatherService {
             URLQueryItem(name: "longitude", value: String(longitude)),
             URLQueryItem(name: "current", value: "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m"),
             URLQueryItem(name: "hourly", value: "temperature_2m,precipitation_probability,weather_code"),
-            URLQueryItem(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max"),
+            URLQueryItem(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max"),
             URLQueryItem(name: "temperature_unit", value: temperatureUnit.apiValue),
             URLQueryItem(name: "wind_speed_unit", value: windUnit.apiValue),
             URLQueryItem(name: "precipitation_unit", value: precipitationUnit.apiValue),
@@ -102,7 +102,8 @@ struct WeatherService {
                 high: daily.temperature_2m_max[index],
                 low: daily.temperature_2m_min[index],
                 weatherCode: daily.weather_code[index],
-                precipitationProbability: daily.precipitation_probability_max.indices.contains(index) ? (daily.precipitation_probability_max[index] ?? 0) : 0
+                precipitationProbability: daily.precipitation_probability_max.indices.contains(index) ? (daily.precipitation_probability_max[index] ?? 0) : 0,
+                precipitationAmount: daily.precipitation_sum.indices.contains(index) ? daily.precipitation_sum[index] : nil
             )
         }
         let hourForecasts = hourly.time.indices.map { index in

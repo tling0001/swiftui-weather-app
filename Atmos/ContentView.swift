@@ -681,9 +681,15 @@ struct ContentView: View {
                                 Text("High / Low")
                                     .font(.subheadline)
                                     .foregroundStyle(dark ? Color.white.opacity(0.82) : Color.primary.opacity(0.72))
-                                Label("\(selectedDay.precipitationProbability)% chance of rain", systemImage: "drop.fill")
+                                Label("\(selectedDay.precipitationProbability)% chance of \(WeatherSymbol.precipitationName(for: selectedDay.weatherCode).lowercased())",
+                                      systemImage: WeatherSymbol.precipitationSymbol(for: selectedDay.weatherCode))
                                     .font(.caption.weight(.medium))
                                     .foregroundStyle(dark ? Color.white.opacity(0.78) : Color.primary.opacity(0.70))
+                                if let amount = selectedDay.precipitationAmount {
+                                    Text("\(precipitationLabel(amount)) daily total")
+                                        .font(.caption2)
+                                        .foregroundStyle(dark ? Color.white.opacity(0.72) : Color.primary.opacity(0.62))
+                                }
                             }
                         }
                         .padding(.bottom, 9)
@@ -747,10 +753,20 @@ struct ContentView: View {
                 .modifier(WeatherConditionSymbolStyle(weatherCode: day.weatherCode))
                 .font(.system(size: 21)).frame(width: 27)
             Spacer(minLength: 2)
-            if day.precipitationProbability > 0 {
-                Text("\(day.precipitationProbability)%").font(.caption2.weight(.medium))
-                    .foregroundStyle(.cyan).frame(width: 32, alignment: .trailing)
-            } else { Color.clear.frame(width: 32) }
+            VStack(alignment: .trailing, spacing: 2) {
+                if day.precipitationProbability > 0 {
+                    Label("\(day.precipitationProbability)%",
+                          systemImage: WeatherSymbol.precipitationSymbol(for: day.weatherCode))
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.cyan)
+                }
+                if let amount = day.precipitationAmount {
+                    Text(precipitationLabel(amount))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 54, alignment: .trailing)
             VStack(alignment: .trailing, spacing: 2) {
                 Text("\(Int(day.high.rounded()))°").font(.subheadline.weight(.semibold))
                     .monospacedDigit().foregroundStyle(.primary)
@@ -959,6 +975,7 @@ struct ContentView: View {
             ForEach(days) { day in
                 NavigationLink {
                     TenDayForecastView(weather: weather, temperatureUnit: temperatureUnit,
+                                       precipitationUnit: precipitationUnit,
                                        initialSelectedDayID: day.id)
                 } label: {
                     HStack(spacing: 10) {
@@ -979,9 +996,15 @@ struct ContentView: View {
                         VStack(alignment: .trailing, spacing: 5) {
                             HStack(spacing: 7) {
                                 if day.precipitationProbability > 0 {
-                                    Label("\(day.precipitationProbability)%", systemImage: "drop.fill")
+                                    Label("\(day.precipitationProbability)%",
+                                          systemImage: WeatherSymbol.precipitationSymbol(for: day.weatherCode))
                                         .font(.caption2.weight(.medium))
                                         .foregroundStyle(.cyan)
+                                }
+                                if let amount = day.precipitationAmount {
+                                    Text(precipitationLabel(amount))
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
                                 }
                                 Text("\(Int(day.high.rounded()))° / \(Int(day.low.rounded()))°")
                                     .font(.subheadline.weight(.semibold))
@@ -1021,7 +1044,8 @@ struct ContentView: View {
         let totalRange = max(rangeHigh - rangeLow, 1)
 
         return NavigationLink {
-            TenDayForecastView(weather: weather, temperatureUnit: temperatureUnit)
+            TenDayForecastView(weather: weather, temperatureUnit: temperatureUnit,
+                               precipitationUnit: precipitationUnit)
         } label: {
             VStack(alignment: .leading, spacing: 16) {
             HStack {
@@ -1042,13 +1066,20 @@ struct ContentView: View {
                                 .font(.system(size: 23))
                                 .frame(height: 28)
                             if day.precipitationProbability > 0 {
-                                Label("\(day.precipitationProbability)%", systemImage: "drop.fill")
+                                Label("\(day.precipitationProbability)%",
+                                      systemImage: WeatherSymbol.precipitationSymbol(for: day.weatherCode))
                                     .font(.caption2.weight(.medium))
                                     .foregroundStyle(.cyan)
                                     .lineLimit(1)
                             } else {
                                 Text(" ")
                                     .font(.caption2)
+                            }
+                            if let amount = day.precipitationAmount {
+                                Text(precipitationLabel(amount))
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
                             }
                             Text("\(Int(day.high.rounded()))\(temperatureUnit.symbol)")
                                 .font(.subheadline.weight(.semibold))
@@ -1526,7 +1557,7 @@ struct ContentView: View {
         switch value { case ..<3: "Low"; case ..<6: "Moderate"; case ..<8: "High"; case ..<11: "Very high"; default: "Extreme" }
     }
     private func precipitationLabel(_ value: Double) -> String {
-        precipitationUnit == .inch ? String(format: "%.2f in", value) : String(format: "%.1f mm", value)
+        precipitationUnit.formattedAmount(value)
     }
     private func clockLabel(_ value: String) -> String {
         guard let date = WeatherDateFormatting.hour.date(from: value) else { return "—" }

@@ -284,13 +284,16 @@ struct HourlyForecastView: View {
 struct TenDayForecastView: View {
     let weather: WeatherSnapshot
     let temperatureUnit: TemperatureUnit
+    let precipitationUnit: PrecipitationUnit
     var initialSelectedDayID: DailyForecast.ID? = nil
     @State private var selectedDayID: DailyForecast.ID?
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    init(weather: WeatherSnapshot, temperatureUnit: TemperatureUnit, initialSelectedDayID: DailyForecast.ID? = nil) {
+    init(weather: WeatherSnapshot, temperatureUnit: TemperatureUnit, precipitationUnit: PrecipitationUnit,
+         initialSelectedDayID: DailyForecast.ID? = nil) {
         self.weather = weather
         self.temperatureUnit = temperatureUnit
+        self.precipitationUnit = precipitationUnit
         self.initialSelectedDayID = initialSelectedDayID
         _selectedDayID = State(initialValue: initialSelectedDayID ?? weather.daily.first?.id)
     }
@@ -341,11 +344,19 @@ struct TenDayForecastView: View {
                             }
                             Spacer(minLength: 4)
                             VStack(spacing: 4) {
-                                Image(systemName: "drop.fill").foregroundStyle(.cyan)
+                                Image(systemName: WeatherSymbol.precipitationSymbol(for: selectedDay.weatherCode))
+                                    .foregroundStyle(.cyan)
                                 Text("\(selectedDay.precipitationProbability)%")
                                     .font(.title3.weight(.semibold))
-                                Text("Rain")
+                                Text(WeatherSymbol.precipitationName(for: selectedDay.weatherCode))
                                     .font(.caption2).foregroundStyle(.secondary)
+                                if let amount = selectedDay.precipitationAmount {
+                                    Text(precipitationUnit.formattedAmount(amount))
+                                        .font(.caption2.weight(.medium))
+                                        .foregroundStyle(.secondary)
+                                    Text("daily total")
+                                        .font(.caption2).foregroundStyle(.tertiary)
+                                }
                             }
                         }
                         HStack {
@@ -391,11 +402,17 @@ struct TenDayForecastView: View {
                                             .foregroundStyle(.secondary)
                                             .monospacedDigit()
                                         if day.precipitationProbability > 0 {
-                                            Label("\(day.precipitationProbability)%", systemImage: "drop.fill")
+                                            Label("\(day.precipitationProbability)%",
+                                                  systemImage: WeatherSymbol.precipitationSymbol(for: day.weatherCode))
                                                 .font(.caption2.weight(.medium))
                                                 .foregroundStyle(.cyan)
                                         } else {
                                             Text(" ").font(.caption2)
+                                        }
+                                        if let amount = day.precipitationAmount {
+                                            Text(precipitationUnit.formattedAmount(amount))
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
                                         }
                                     }
                                     .frame(maxWidth: .infinity)
@@ -501,10 +518,18 @@ struct TenDayForecastView: View {
                                     Image(systemName: WeatherSymbol.symbol(for: day.weatherCode))
                                         .modifier(WeatherConditionSymbolStyle(weatherCode: day.weatherCode))
                                         .frame(width: 28)
-                                    Text("\(day.precipitationProbability)%")
-                                        .font(.caption.weight(.medium))
-                                        .foregroundStyle(.cyan)
-                                        .frame(width: 42, alignment: .leading)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Label("\(day.precipitationProbability)%",
+                                              systemImage: WeatherSymbol.precipitationSymbol(for: day.weatherCode))
+                                            .font(.caption.weight(.medium))
+                                            .foregroundStyle(.cyan)
+                                        if let amount = day.precipitationAmount {
+                                            Text(precipitationUnit.formattedAmount(amount))
+                                                .font(.caption2)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    .frame(width: 60, alignment: .leading)
                                     GeometryReader { proxy in
                                         let span = max(temperatureRange.upperBound - temperatureRange.lowerBound, 1)
                                         let start = (day.low - temperatureRange.lowerBound) / span
