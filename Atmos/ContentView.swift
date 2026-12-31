@@ -27,6 +27,8 @@ struct ContentView: View {
     @State private var selectedWeatherDetail: String?
     @State private var draggedWeatherDetail: String?
     @State private var draggedPlaceID: String?
+    @State private var searchDestination: GeocodingResult?
+    @State private var showingSearchDestination = false
     @State private var isSavedLocationsExpanded = false
     @State private var navigationResetID = UUID()
     @State private var selectedTabletForecastDayID: DailyForecast.ID?
@@ -327,6 +329,14 @@ struct ContentView: View {
                 .accessibilityLabel("Search places")
                 .padding(.trailing, 20)
                 .padding(.bottom, 12)
+            }
+        }
+        .navigationDestination(isPresented: $showingSearchDestination) {
+            if let searchDestination {
+                dashboard.task {
+                    await loadWeather(latitude: searchDestination.latitude, longitude: searchDestination.longitude,
+                        name: searchDestination.name, country: searchDestination.country ?? "")
+                }
             }
         }
     }
@@ -1371,12 +1381,13 @@ struct ContentView: View {
         sidebarSearchQuery = ""
         sidebarSearchResults = []
         isSidebarSearchFocused = false
-        if horizontalSizeClass != .regular {
-            columnVisibility = .detailOnly
+        if horizontalSizeClass == .compact {
+            searchDestination = place
+            showingSearchDestination = true
+        } else {
+            await loadWeather(latitude: place.latitude, longitude: place.longitude,
+                name: place.name, country: place.country ?? "")
         }
-        navigationResetID = UUID()
-        await loadWeather(latitude: place.latitude, longitude: place.longitude,
-            name: place.name, country: place.country ?? "")
     }
 
     private func loadDefaultWeather() async {
