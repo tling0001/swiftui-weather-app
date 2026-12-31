@@ -345,7 +345,7 @@ struct ContentView: View {
     private var phoneSidebarContent: some View {
         let displayedCurrentLocationWeather = currentLocationWeather
             ?? (currentLocationIsEnabled && lastWeatherWasCurrentLocation ? weather : nil)
-        return VStack(alignment: .leading, spacing: 11) {
+        VStack(alignment: .leading, spacing: 11) {
                 sidebarSectionTitle("CURRENT LOCATION", symbol: "location.circle")
                 if let currentLocationWeather = displayedCurrentLocationWeather {
                     NavigationLink {
