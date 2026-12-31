@@ -354,7 +354,7 @@ struct TenDayForecastView: View {
                                     Text(precipitationUnit.formattedAmount(amount))
                                         .font(.caption2.weight(.medium))
                                         .foregroundStyle(.secondary)
-                                    Text("daily total")
+                                    Text(WeatherSymbol.precipitationAmountLabel(for: selectedDay.weatherCode))
                                         .font(.caption2).foregroundStyle(.tertiary)
                                 }
                             }

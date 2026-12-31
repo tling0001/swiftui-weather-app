@@ -686,7 +686,7 @@ struct ContentView: View {
                                     .font(.caption.weight(.medium))
                                     .foregroundStyle(dark ? Color.white.opacity(0.78) : Color.primary.opacity(0.70))
                                 if let amount = selectedDay.precipitationAmount {
-                                    Text("\(precipitationLabel(amount)) daily total")
+                                    Text("\(precipitationLabel(amount)) \(WeatherSymbol.precipitationAmountLabel(for: selectedDay.weatherCode))")
                                         .font(.caption2)
                                         .foregroundStyle(dark ? Color.white.opacity(0.72) : Color.primary.opacity(0.62))
                                 }
