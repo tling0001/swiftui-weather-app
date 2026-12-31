@@ -215,34 +215,31 @@ struct RadarFrameCatalog: Sendable {
     let host: String
     let frames: [RadarFrame]
 
-    func hourlyFrames(around now: Date) -> [RadarFrame] {
-        let nowTime = now.timeIntervalSince1970
-        let available = frames
-            .filter { abs(Double($0.time) - nowTime) <= 6 * 60 * 60 }
-            .sorted { $0.time < $1.time }
+    func sampledFrames(every interval: TimeInterval) -> [RadarFrame] {
+        guard interval > 0 else { return [] }
+        let available = frames.sorted { $0.time < $1.time }
+        guard let first = available.first, let last = available.last else { return [] }
         var selected: [RadarFrame] = []
         var selectedTimes = Set<Int>()
+        var targetTime = Double(first.time)
+        let lastTime = Double(last.time)
 
-        for hourOffset in -6...6 {
-            let targetTime = nowTime + Double(hourOffset * 60 * 60)
-            let candidate: RadarFrame?
-            if hourOffset == 0 {
-                let unselected = available.filter { !selectedTimes.contains($0.time) }
-                candidate = unselected.last { Double($0.time) <= nowTime }
-                    ?? unselected.min { abs(Double($0.time) - targetTime) < abs(Double($1.time) - targetTime) }
-            } else {
-                candidate = available
-                    .filter { !selectedTimes.contains($0.time) }
-                    .min { abs(Double($0.time) - targetTime) < abs(Double($1.time) - targetTime) }
+        while targetTime <= lastTime {
+            guard let candidate = available
+                .filter { !selectedTimes.contains($0.time) }
+                .min(by: { abs(Double($0.time) - targetTime) < abs(Double($1.time) - targetTime) }),
+                  abs(Double(candidate.time) - targetTime) <= interval / 2 else {
+                targetTime += interval
+                continue
             }
-
-            guard let candidate,
-                  !selectedTimes.contains(candidate.time),
-                  abs(Double(candidate.time) - targetTime) <= 35 * 60 else { continue }
             selected.append(candidate)
             selectedTimes.insert(candidate.time)
+            targetTime += interval
         }
 
+        for endpoint in [first, last] where !selectedTimes.contains(endpoint.time) {
+            selected.append(endpoint)
+        }
         return selected.sorted { $0.time < $1.time }
     }
 

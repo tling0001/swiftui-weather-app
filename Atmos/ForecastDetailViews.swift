@@ -651,7 +651,7 @@ struct RadarDetailView: View {
                 HStack {
                     Label("RainViewer", systemImage: "dot.radiowaves.left.and.right")
                     Spacer()
-                    Text("Hourly steps · available range").foregroundStyle(.secondary)
+                    Text("15-min steps · full available range").foregroundStyle(.secondary)
                 }
                 .font(.caption2)
             }
@@ -681,13 +681,13 @@ struct RadarDetailView: View {
         do {
             let result = try await RadarFrameCatalog.fetch()
             frameReferenceDate = .now
-            let hourlyFrames = result.hourlyFrames(around: frameReferenceDate)
-            guard !hourlyFrames.isEmpty else {
+            let sampledFrames = result.sampledFrames(every: 15 * 60)
+            guard !sampledFrames.isEmpty else {
                 loadError = "No radar frames are currently available."
                 return
             }
             catalog = result
-            frames = hourlyFrames
+            frames = sampledFrames
             selectedIndex = frames.lastIndex(where: { $0.date <= frameReferenceDate }) ?? max(0, frames.count - 1)
             loadError = nil
         } catch {
