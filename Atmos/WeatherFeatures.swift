@@ -76,6 +76,9 @@ enum PrecipitationUnit: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String { self == .inch ? "Inches" : "Millimeters" }
     var apiValue: String { self == .inch ? "inch" : "mm" }
+    func formattedAmount(_ value: Double) -> String {
+        self == .inch ? String(format: "%.2f in", value) : String(format: "%.1f mm", value)
+    }
 }
 struct SavedWeatherPlace: Codable, Identifiable, Hashable {
     var id: String { "\(latitude),\(longitude)" }
