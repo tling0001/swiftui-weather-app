@@ -224,6 +224,19 @@ struct ContentView: View {
         }
     }
 
+    @ViewBuilder
+    private func precipitationDetailTile(_ title: String, weather: WeatherSnapshot, dragPreview: Bool) -> some View {
+        if let today = weather.daily.first,
+           WeatherSymbol.isSnowing(today.weatherCode),
+           let amount = today.precipitationAmount {
+            detail(title, value: precipitationLabel(amount), symbol: "snowflake", note: "Today's snowfall",
+                   palette: .peach, weather: weather, dragPreview: dragPreview)
+        } else {
+            detail(title, value: precipitationLabel(weather.current.precipitation), symbol: "drop.fill",
+                   note: "Current amount", palette: .peach, weather: weather, dragPreview: dragPreview)
+        }
+    }
+
     private var sidebarBaseContent: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 18) {
@@ -760,11 +773,6 @@ struct ContentView: View {
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(.cyan)
                 }
-                if let amount = day.precipitationAmount {
-                    Text(precipitationLabel(amount))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
-                }
             }
             .frame(width: 54, alignment: .trailing)
             VStack(alignment: .trailing, spacing: 2) {
@@ -1001,11 +1009,6 @@ struct ContentView: View {
                                         .font(.caption2.weight(.medium))
                                         .foregroundStyle(.cyan)
                                 }
-                                if let amount = day.precipitationAmount {
-                                    Text(precipitationLabel(amount))
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                }
                                 Text("\(Int(day.high.rounded()))° / \(Int(day.low.rounded()))°")
                                     .font(.subheadline.weight(.semibold))
                                     .monospacedDigit()
@@ -1074,12 +1077,6 @@ struct ContentView: View {
                             } else {
                                 Text(" ")
                                     .font(.caption2)
-                            }
-                            if let amount = day.precipitationAmount {
-                                Text(precipitationLabel(amount))
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
                             }
                             Text("\(Int(day.high.rounded()))\(temperatureUnit.symbol)")
                                 .font(.subheadline.weight(.semibold))
@@ -1196,7 +1193,7 @@ struct ContentView: View {
     private func weatherDetailTile(_ title: String, weather: WeatherSnapshot, dragPreview: Bool = false) -> some View {
         switch title {
         case "PRECIPITATION":
-            detail(title, value: precipitationLabel(weather.current.precipitation), symbol: "drop.fill", note: "Current amount", palette: .peach, weather: weather, dragPreview: dragPreview)
+            precipitationDetailTile(title, weather: weather, dragPreview: dragPreview)
         case "WIND":
             detail(title, value: "\(Int(weather.current.windSpeed.rounded())) \(windUnit == .mph ? "mph" : "km/h")", symbol: "wind", note: "Current wind", palette: .peach, weather: weather, dragPreview: dragPreview)
         case "SUNRISE & SUNSET":
@@ -1587,10 +1584,17 @@ private struct WeatherDetailSheet: View {
         case "UV INDEX": String(format: "%.0f", weather.current.uvIndex)
         case "WIND": "\(Int(weather.current.windSpeed.rounded())) \(windUnit == .mph ? "mph" : "km/h")"
         case "HUMIDITY": "\(weather.current.humidity)%"
-        case "PRECIPITATION": precipitationUnit == .inch ? String(format: "%.2f in", weather.current.precipitation) : String(format: "%.1f mm", weather.current.precipitation)
+        case "PRECIPITATION": precipitationUnit.formattedAmount(snowfallAmount ?? weather.current.precipitation)
         case "SUNRISE & SUNSET": formatTime(weather.current.sunrise)
         default: formatTime(weather.current.sunset)
         }
+    }
+
+    private var snowfallAmount: Double? {
+        guard let today = weather.daily.first,
+              WeatherSymbol.isSnowing(today.weatherCode),
+              let amount = today.precipitationAmount else { return nil }
+        return amount
     }
 
     private var symbol: String {
@@ -1598,7 +1602,7 @@ private struct WeatherDetailSheet: View {
         case "UV INDEX": "sun.max.fill"
         case "WIND": "wind"
         case "HUMIDITY": "humidity.fill"
-        case "PRECIPITATION": "drop.fill"
+        case "PRECIPITATION": snowfallAmount == nil ? "drop.fill" : "snowflake"
         case "SUNRISE & SUNSET": "sunrise.fill"
         default: "sunset.fill"
         }
@@ -1609,7 +1613,10 @@ private struct WeatherDetailSheet: View {
         case "UV INDEX": "The UV index measures the strength of the sun's ultraviolet radiation. \(uvText(weather.current.uvIndex))"
         case "WIND": "Wind speed at your location. Conditions can feel different when gusts are stronger."
         case "HUMIDITY": "Relative humidity shows how much moisture is in the air compared with the maximum it can hold."
-        case "PRECIPITATION": "Precipitation expected through the day, with the hourly chance shown below."
+        case "PRECIPITATION":
+            snowfallAmount == nil
+                ? "Current precipitation amount, with the hourly chance shown below."
+                : "Snowfall expected through the day, with the hourly chance shown below."
         case "SUNRISE & SUNSET": "Sunrise and sunset times for your current location."
         default: "The time the sun sets below the horizon at your current location."
         }
