@@ -83,7 +83,7 @@ struct WeatherService {
             URLQueryItem(name: "longitude", value: String(longitude)),
             URLQueryItem(name: "current", value: "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m"),
             URLQueryItem(name: "hourly", value: "temperature_2m,precipitation_probability,weather_code"),
-            URLQueryItem(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max"),
+            URLQueryItem(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,snowfall_sum,sunrise,sunset,uv_index_max"),
             URLQueryItem(name: "temperature_unit", value: temperatureUnit.apiValue),
             URLQueryItem(name: "wind_speed_unit", value: windUnit.apiValue),
             URLQueryItem(name: "precipitation_unit", value: precipitationUnit.apiValue),
@@ -97,13 +97,20 @@ struct WeatherService {
         let daily = decoded.daily
         let hourly = decoded.hourly
         let dayForecasts = daily.time.indices.map { index in
-            DailyForecast(
+            let snowfallCentimeters = daily.snowfall_sum.indices.contains(index) ? daily.snowfall_sum[index] : nil
+            let precipitationAmount: Double?
+            if let snowfallCentimeters, snowfallCentimeters > 0 {
+                precipitationAmount = precipitationUnit.convertSnowfallCentimeters(snowfallCentimeters)
+            } else {
+                precipitationAmount = daily.precipitation_sum.indices.contains(index) ? daily.precipitation_sum[index] : nil
+            }
+            return DailyForecast(
                 date: daily.time[index],
                 high: daily.temperature_2m_max[index],
                 low: daily.temperature_2m_min[index],
                 weatherCode: daily.weather_code[index],
                 precipitationProbability: daily.precipitation_probability_max.indices.contains(index) ? (daily.precipitation_probability_max[index] ?? 0) : 0,
-                precipitationAmount: daily.precipitation_sum.indices.contains(index) ? daily.precipitation_sum[index] : nil
+                precipitationAmount: precipitationAmount
             )
         }
         let hourForecasts = hourly.time.indices.map { index in

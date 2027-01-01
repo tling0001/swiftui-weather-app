@@ -105,7 +105,7 @@ struct ForecastResponse: Decodable {
     struct Daily: Decodable {
         enum CodingKeys: String, CodingKey {
             case time, temperature_2m_max, temperature_2m_min, weather_code
-            case precipitation_probability_max, precipitation_sum, sunrise, sunset, uv_index_max
+            case precipitation_probability_max, precipitation_sum, snowfall_sum, sunrise, sunset, uv_index_max
         }
         let time: [String]
         let temperature_2m_max: [Double]
@@ -113,6 +113,7 @@ struct ForecastResponse: Decodable {
         let weather_code: [Int]
         let precipitation_probability_max: [Int?]
         let precipitation_sum: [Double?]
+        let snowfall_sum: [Double?]
         let sunrise: [String?]
         let sunset: [String?]
         let uv_index_max: [Double?]
@@ -125,6 +126,7 @@ struct ForecastResponse: Decodable {
             weather_code = try values.decode([Int].self, forKey: .weather_code)
             precipitation_probability_max = try values.decodeIfPresent([Int?].self, forKey: .precipitation_probability_max) ?? []
             precipitation_sum = try values.decodeIfPresent([Double?].self, forKey: .precipitation_sum) ?? []
+            snowfall_sum = try values.decodeIfPresent([Double?].self, forKey: .snowfall_sum) ?? []
             sunrise = try values.decodeIfPresent([String?].self, forKey: .sunrise) ?? []
             sunset = try values.decodeIfPresent([String?].self, forKey: .sunset) ?? []
             uv_index_max = try values.decodeIfPresent([Double?].self, forKey: .uv_index_max) ?? []
@@ -153,6 +155,7 @@ enum WeatherSymbol {
         case 45, 48: return "cloud.fog.fill"
         case 51, 53, 55, 56, 57: return "cloud.drizzle.fill"
         case 61, 63, 65, 66, 67: return "cloud.rain.fill"
+        case 68, 69: return "cloud.sleet.fill"
         case 71, 73, 75, 77: return "cloud.snow.fill"
         case 80, 81, 82: return "cloud.heavyrain.fill"
         case 85, 86: return "cloud.snow.fill"
@@ -166,11 +169,18 @@ enum WeatherSymbol {
     }
 
     static func precipitationName(for code: Int) -> String {
-        isSnowing(code) ? "Snow" : "Rain"
+        switch code {
+        case 68, 69: return "Rain and snow"
+        default: return isSnowing(code) ? "Snow" : "Rain"
+        }
     }
 
     private static func isSnowing(_ code: Int) -> Bool {
-        (71...77).contains(code) || (85...86).contains(code)
+        (68...69).contains(code) || (71...77).contains(code) || (85...86).contains(code)
+    }
+
+    static func precipitationAmountLabel(for code: Int) -> String {
+        isSnowing(code) ? "daily snowfall" : "daily total"
     }
 
     static func description(for code: Int) -> String {
@@ -182,6 +192,7 @@ enum WeatherSymbol {
         case 45, 48: return "Fog"
         case 51, 53, 55, 56, 57: return "Drizzle"
         case 61, 63, 65, 66, 67: return "Rain"
+        case 68, 69: return "Rain and snow"
         case 71, 73, 75, 77, 85, 86: return "Snow"
         case 80, 81, 82: return "Rain showers"
         case 95, 96, 99: return "Thunderstorms"

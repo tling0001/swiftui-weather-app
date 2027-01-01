@@ -14,7 +14,7 @@ struct WeatherConditionSymbolStyle: ViewModifier {
         case 45, 48:
             light = Color(red: 0.70, green: 0.75, blue: 0.80)
             dark = Color(red: 0.79, green: 0.84, blue: 0.89)
-        case 51...67, 80...82:
+        case 51...69, 80...82:
             light = Color(red: 0.54, green: 0.63, blue: 0.72)
             dark = Color(red: 0.67, green: 0.76, blue: 0.85)
         case 71...77, 85...86:
@@ -46,7 +46,7 @@ struct WeatherConditionSymbolStyle: ViewModifier {
             content
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(.yellow, cloudColor)
-        case 51...67, 71...82, 85...86, 95...99:
+        case 51...69, 71...82, 85...86, 95...99:
             content
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(cloudColor, precipitationColor, .yellow)
@@ -78,6 +78,9 @@ enum PrecipitationUnit: String, CaseIterable, Identifiable {
     var apiValue: String { self == .inch ? "inch" : "mm" }
     func formattedAmount(_ value: Double) -> String {
         self == .inch ? String(format: "%.2f in", value) : String(format: "%.1f mm", value)
+    }
+    func convertSnowfallCentimeters(_ value: Double) -> Double {
+        self == .inch ? value / 2.54 : value * 10
     }
 }
 struct SavedWeatherPlace: Codable, Identifiable, Hashable {
