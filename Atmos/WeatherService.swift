@@ -99,7 +99,8 @@ struct WeatherService {
         let dayForecasts = daily.time.indices.map { index in
             let snowfallCentimeters = daily.snowfall_sum.indices.contains(index) ? daily.snowfall_sum[index] : nil
             let precipitationAmount: Double?
-            if let snowfallCentimeters, snowfallCentimeters > 0 {
+            if let snowfallCentimeters,
+               snowfallCentimeters > 0 || WeatherSymbol.isSnowing(daily.weather_code[index]) {
                 precipitationAmount = precipitationUnit.convertSnowfallCentimeters(snowfallCentimeters)
             } else {
                 precipitationAmount = daily.precipitation_sum.indices.contains(index) ? daily.precipitation_sum[index] : nil
@@ -126,6 +127,7 @@ struct WeatherService {
             country: country,
             latitude: latitude,
             longitude: longitude,
+            timezone: decoded.timezone,
             current: CurrentWeather(
                 temperature: current.temperature_2m,
                 feelsLike: current.apparent_temperature,

@@ -591,6 +591,18 @@ struct RadarDetailView: View {
     @State private var frameReferenceDate = Date()
 
     private var selectedFrame: RadarFrame? { frames.indices.contains(selectedIndex) ? frames[selectedIndex] : nil }
+    private var forecastTimeZone: TimeZone {
+        guard let identifier = weather.timezone,
+              let timeZone = TimeZone(identifier: identifier) else { return .current }
+        return timeZone
+    }
+    private var selectedFrameTime: String {
+        guard let date = selectedFrame?.date else { return "Loading radar frames…" }
+        let formatter = DateFormatter()
+        formatter.timeZone = forecastTimeZone
+        formatter.timeStyle = .short
+        return formatter.string(from: date)
+    }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -606,7 +618,7 @@ struct RadarDetailView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(isPlaying ? "Radar playback" : "Precipitation radar")
                             .font(.headline)
-                        Text(selectedFrame?.date.formatted(date: .omitted, time: .shortened) ?? "Loading radar frames…")
+                        Text(selectedFrameTime)
                             .font(.caption.monospacedDigit())
                             .foregroundStyle(.secondary)
                     }

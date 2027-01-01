@@ -5,6 +5,7 @@ struct WeatherSnapshot: Codable, Sendable {
     let country: String
     let latitude: Double
     let longitude: Double
+    let timezone: String?
     let current: CurrentWeather
     let hourly: [HourlyForecast]
     let daily: [DailyForecast]
@@ -132,6 +133,7 @@ struct ForecastResponse: Decodable {
             uv_index_max = try values.decodeIfPresent([Double?].self, forKey: .uv_index_max) ?? []
         }
     }
+    let timezone: String?
     let current: Current
     let hourly: Hourly
     let daily: Daily
@@ -175,7 +177,7 @@ enum WeatherSymbol {
         }
     }
 
-    private static func isSnowing(_ code: Int) -> Bool {
+    static func isSnowing(_ code: Int) -> Bool {
         (68...69).contains(code) || (71...77).contains(code) || (85...86).contains(code)
     }
 
